@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>幻獸收集者</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eaf2ff;
+  font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  user-select:none;touch-action:none}
+#app{position:fixed;inset:0}
+#app canvas{display:block}
+.btn{pointer-events:auto;border:0;border-radius:12px;padding:clamp(8px,1.7vmin,14px) clamp(10px,2.3vmin,20px);
+  font:700 clamp(12px,2.9vmin,17px)/1.15 inherit;color:#062033;
+  background:linear-gradient(180deg,#9fe6ff,#5cc8f0);
+  box-shadow:0 4px 0 rgba(0,0,0,.35),0 0 18px rgba(90,200,255,.22);cursor:pointer;transition:transform .07s}
+.btn:active{transform:translateY(2px)}
+.btn small{font-weight:600;opacity:.6;font-size:.7em;display:block;margin-top:2px}
+.btn[disabled]{filter:grayscale(.75) brightness(.62);cursor:default;box-shadow:none}
+.btn.atk{background:linear-gradient(180deg,#ffd88a,#f5a623)}
+.btn.net{background:linear-gradient(180deg,#b8f5c9,#4fce7d)}
+.btn.flee{background:linear-gradient(180deg,#e8ecf3,#a9b4c6)}
+.btn.ghost{background:linear-gradient(180deg,#3a4a63,#22304a);color:#dbe9ff;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;padding:clamp(6px,1.5vmin,14px);
+  display:flex;flex-direction:column;gap:clamp(4px,1vmin,8px)}
+#top{display:flex;gap:clamp(4px,1.2vmin,10px);align-items:flex-start;flex-wrap:wrap}
+.card{background:rgba(8,16,30,.62);border:1px solid rgba(150,200,255,.22);border-radius:12px;
+  padding:clamp(4px,1.2vmin,8px) clamp(7px,1.6vmin,12px);font-size:clamp(11px,2.5vmin,15px);
+  backdrop-filter:blur(6px);line-height:1.35}
+.card b{font-weight:800}
+#zoneSub{opacity:.75;font-size:.82em;margin-left:6px}
+#statCard{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bar{position:relative;width:clamp(104px,25vmin,190px);height:clamp(10px,2.4vmin,15px);
+  background:rgba(0,0,0,.55);border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.18)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:100%;
+  background:linear-gradient(90deg,#ff5c72,#ffb457);transition:width .16s ease-out}
+.bar span{position:absolute;inset:0;font-size:.68em;display:grid;place-items:center;
+  color:#fff;text-shadow:0 1px 2px #000;letter-spacing:.02em}
+#lvTxt{font-size:.82em;opacity:.85}
+#btnPause{pointer-events:auto;margin-left:auto;border:1px solid rgba(150,200,255,.28);border-radius:12px;
+  background:rgba(8,16,30,.62);color:#eaf2ff;font:700 clamp(13px,3vmin,18px)/1 inherit;
+  padding:clamp(6px,1.4vmin,10px) clamp(9px,2vmin,14px);cursor:pointer;backdrop-filter:blur(6px)}
+#nearHint{align-self:flex-start;opacity:0;transition:opacity .2s;font-size:clamp(10px,2.2vmin,14px)}
+#nearHint.on{opacity:1}
+/* ---------- 縮放按鈕（右側固定） ---------- */
+#zoomctl{position:fixed;right:clamp(6px,1.6vmin,14px);top:50%;transform:translateY(-50%);z-index:11;
+  display:flex;flex-direction:column;gap:clamp(6px,1.2vmin,10px);pointer-events:none}
+#zoomctl button{pointer-events:auto;width:clamp(44px,7.2vmin,56px);height:clamp(44px,7.2vmin,56px);
+  border-radius:50%;border:1px solid rgba(150,200,255,.4);background:rgba(8,16,30,.55);
+  color:#dff0ff;font:800 clamp(20px,4.4vmin,28px)/1 inherit;cursor:pointer;
+  backdrop-filter:blur(6px);touch-action:none;display:grid;place-items:center;
+  box-shadow:0 3px 10px rgba(0,0,0,.35)}
+#zoomctl button:active{transform:scale(.94);background:rgba(90,200,255,.3)}
+#acts{margin-top:auto;display:flex;gap:clamp(6px,1.6vmin,12px);justify-content:flex-end;flex-wrap:wrap}
+/* ---------- 戰鬥條 ---------- */
+#battle{position:fixed;left:50%;bottom:clamp(8px,2vmin,20px);transform:translateX(-50%);
+  width:min(94vw,600px);z-index:12;display:none;flex-direction:column;gap:clamp(4px,1vmin,8px);
+  padding:clamp(8px,1.8vmin,14px);background:rgba(8,16,30,.82);border:1px solid rgba(150,200,255,.32);
+  border-radius:16px;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#battle.on{display:flex}
+#bTop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#bName{font-weight:800;font-size:clamp(13px,3vmin,18px)}
+#bRar{font-size:clamp(9px,2.1vmin,12px);padding:1px 7px;border-radius:20px;background:#3a4a63;color:#cfe6ff;font-style:normal}
+#bRar.r1{background:#2d5f8a;color:#bfe9ff}
+#bRar.r2{background:#5b3f8f;color:#e0d2ff}
+#bRar.r3{background:#8a6a12;color:#ffe9a8}
+#bHpBar{width:100%;height:clamp(12px,2.8vmin,18px)}
+#bRate{font-size:clamp(10px,2.3vmin,14px);opacity:.9}
+#bRate b{color:#8ff0b0}
+#bActs{display:flex;gap:clamp(6px,1.6vmin,12px);flex-wrap:wrap}
+#bActs .btn{flex:1 1 0;min-width:88px}
+/* ---------- 標題 ---------- */
+#title{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;
+  background:radial-gradient(circle at 50% 38%,rgba(26,52,88,.78),rgba(4,8,16,.95));transition:opacity .35s}
+#title.off{opacity:0;pointer-events:none}
+#tBox{max-width:min(92vw,560px);text-align:center;display:flex;flex-direction:column;gap:clamp(8px,1.8vmin,14px)}
+#tTitle{font-size:clamp(28px,8.4vmin,54px);font-weight:900;letter-spacing:.06em;
+  background:linear-gradient(180deg,#d6f4ff,#63c7f5 60%,#2e8fd0);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 14px rgba(80,190,255,.35))}
+#tSub{font-size:clamp(12px,3vmin,17px);opacity:.92;line-height:1.7}
+#tKeys{font-size:clamp(10px,2.4vmin,13px);opacity:.7;line-height:1.8}
+#tProg{font-size:clamp(10px,2.4vmin,13px);color:#9fe6ff;opacity:.9}
+#tBtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+/* ---------- 暫停 ---------- */
+#pause{position:fixed;inset:0;z-index:22;display:none;place-items:center;background:rgba(4,8,16,.78);padding:16px}
+#pause.on{display:grid}
+#pBox{display:flex;flex-direction:column;gap:10px;min-width:min(80vw,280px);text-align:center}
+#pBox h2{margin:0 0 4px;font-size:clamp(18px,4.6vmin,26px)}
+/* ---------- 圖鑑 ---------- */
+#dex{position:fixed;inset:0;z-index:25;display:none;background:rgba(6,12,22,.94);padding:clamp(8px,2vmin,18px);
+  flex-direction:column;gap:clamp(6px,1.4vmin,12px);pointer-events:auto}
+#dex.on{display:flex}
+#dexHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dexHead b{font-size:clamp(15px,3.6vmin,22px);letter-spacing:.08em}
+#dexStat{font-size:clamp(11px,2.5vmin,14px);color:#9fe6ff;opacity:.9}
+#dexHead .btn{margin-left:auto}
+#dexBody{display:flex;gap:clamp(8px,2vmin,16px);flex:1;min-height:0}
+#pvWrap{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+#pvCanvas{width:clamp(120px,26vmin,190px);height:clamp(120px,26vmin,190px);border-radius:14px;
+  background:radial-gradient(circle at 50% 45%,rgba(60,110,170,.35),rgba(10,20,36,.6));overflow:hidden;
+  border:1px solid rgba(150,200,255,.2)}
+#pvName{font-size:clamp(10px,2.3vmin,13px);opacity:.85;text-align:center;line-height:1.4}
+#dexGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.2vmin,10px);
+  overflow:auto;flex:1;align-content:start}
+.cell{border:1px solid rgba(150,200,255,.22);border-radius:10px;padding:clamp(4px,1.1vmin,8px);
+  background:rgba(255,255,255,.045);font-size:clamp(9px,2.05vmin,12px);line-height:1.35;cursor:pointer;
+  display:flex;flex-direction:column;gap:2px;min-width:0}
+.cell .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .ct{opacity:.75}
+.cell.lock{opacity:.4}
+.cell.on{outline:2px solid #6cf;background:rgba(90,200,255,.14)}
+.cell .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
+/* ---------- 提示 ---------- */
+#toast{position:fixed;left:50%;top:clamp(72px,16vmin,140px);transform:translate(-50%,-8px);z-index:30;
+  pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast div{background:rgba(8,16,30,.86);border:1px solid rgba(150,200,255,.3);border-radius:12px;
+  padding:8px 14px;font-size:clamp(11px,2.6vmin,15px);font-weight:700;color:#dff0ff;
+  box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#flash{position:fixed;inset:0;z-index:18;pointer-events:none;background:#ff3344;opacity:0;transition:opacity .25s}
+@media (max-width:560px){
+  #dexBody{flex-direction:column}
+  #pvWrap{flex-direction:row;justify-content:center;gap:12px}
+  #dexGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pvName{max-width:130px;text-align:left}
+  #acts{justify-content:center}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div id="top">
+    <div class="card" id="zoneCard"><b id="zoneName">草原</b><span id="zoneSub">已捕捉 0</span></div>
+    <div class="card" id="statCard">
+      <div class="bar"><i id="hpFill"></i><span id="hpTxt">100 / 100</span></div>
+      <div id="lvTxt">Lv.1 · 圖鑑 0/12</div>
+    </div>
+    <button id="btnPause" title="暫停">⏸</button>
+  </div>
+  <div id="nearHint" class="card">附近沒有幻獸</div>
+  <div id="acts">
+    <button class="btn" id="btnChallenge" disabled>挑戰<small>空白鍵</small></button>
+    <button class="btn ghost" id="btnRest">休息<small>R</small></button>
+    <button class="btn ghost" id="btnDex">圖鑑<small>Q</small></button>
+  </div>
+</div>
+
+<div id="zoomctl">
+  <button id="zoomIn" title="拉近" aria-label="拉近">＋</button>
+  <button id="zoomOut" title="拉遠" aria-label="拉遠">－</button>
+</div>
+
+<div id="battle">
+  <div id="bTop"><span id="bName">幻獸</span><em id="bRar">普通</em><span id="bRate" style="margin-left:auto">捕捉率 10%</span></div>
+  <div class="bar" id="bHpBar"><i id="bHpFill" style="background:linear-gradient(90deg,#7bff9d,#ffe066)"></i></div>
+  <div id="bActs">
+    <button class="btn atk" id="btnAttack">攻擊<small>空白鍵</small></button>
+    <button class="btn net" id="btnNet">投網<small>F</small></button>
+    <button class="btn flee" id="btnFlee">逃跑<small>Esc</small></button>
+  </div>
+</div>
+
+<div id="title">
+  <div id="tBox">
+    <div id="tTitle">幻獸收集者</div>
+    <div id="tSub">走進草原、幽森與遺跡，削弱野生幻獸後投網捕捉，<br>把 12 種幻獸全部收進圖鑑。</div>
+    <div id="tProg">尚未開始</div>
+    <div id="tBtns">
+      <button class="btn" id="btnStart">開始遊戲</button>
+      <button class="btn ghost" id="btnWipe">清除存檔</button>
+    </div>
+    <div id="tKeys">移動：WASD／方向鍵／左半螢幕拖曳　轉視角：右半螢幕拖曳<br>
+      縮放：滑鼠滾輪／雙指捏合／右側＋－<br>
+      挑戰／攻擊：空白鍵　投網：F　休息：R　圖鑑：Q　暫停：Esc / P</div>
+  </div>
+</div>
+
+<div id="pause">
+  <div id="pBox">
+    <h2>暫停</h2>
+    <button class="btn" id="btnResume">繼續遊戲</button>
+    <button class="btn ghost" id="btnBackTitle">回到標題</button>
+    <button class="btn ghost" id="btnWipe2">清除存檔</button>
+  </div>
+</div>
+
+<div id="dex">
+  <div id="dexHead">
+    <b>幻獸圖鑑</b><span id="dexStat">0 / 12</span>
+    <button class="btn ghost" id="btnDexClose">關閉</button>
+  </div>
+  <div id="dexBody">
+    <div id="pvWrap">
+      <div id="pvCanvas"></div>
+      <div id="pvName">選擇一隻已捕捉的幻獸</div>
+    </div>
+    <div id="dexGrid"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="flash"></div>
+
+<!--LIB:three-->
+<!--LIB:gltf-->
+<!--LIB:skel-->
+<!--LIB:engine-->
+<!--ASSETS-->
+<script>
+(function(){
+'use strict';
+const E = window.ENGINE, G = window.__G;
+const dom = function(id){ return document.getElementById(id); };
+
+/* ================= 資料定義 ================= */
+const ZONES = [
+  { name:'草原', cx:0,   cz:0, r:27, sky:0x9fd0f5, fog:0xbfdcf2, ground:0x5f9b46, sun:0xfff4dc },
+  { name:'幽森', cx:66,  cz:0, r:27, sky:0x6f95b8, fog:0x8fb0c4, ground:0x2f5a35, sun:0xd8ecff },
+  { name:'遺跡', cx:-66, cz:0, r:27, sky:0xc9b4a0, fog:0xcdbca8, ground:0x6b6a70, sun:0xffe6c4 }
+];
+
+const RAR = ['普通','稀有','史詩','傳說'];
+
+// 12 格圖鑑 = 7 種模型 × 稀有度變化
+const ENTRIES = [
+  { id:'sp_c', key:'spiderling', name:'草精蛛',   zone:0, rar:0, h:0.78, hp:90,  tint:null },
+  { id:'fi_c', key:'fire',       name:'火苗史萊姆', zone:0, rar:0, h:1.02, hp:100, tint:null },
+  { id:'ca_c', key:'cat',        name:'亡靈貓',   zone:0, rar:0, h:1.00, hp:100, tint:null },
+  { id:'fi_r', key:'fire',       name:'焰心史萊姆', zone:0, rar:1, h:1.18, hp:130, tint:0xffd76a },
+  { id:'gh_c', key:'ghost',      name:'布巾幽靈', zone:1, rar:0, h:1.45, hp:110, tint:null },
+  { id:'go_r', key:'golem',      name:'冰岩魔像', zone:1, rar:1, h:1.66, hp:150, tint:0x9fe8ff },
+  { id:'ba_r', key:'banshee',    name:'泣音女妖', zone:1, rar:1, h:1.58, hp:130, tint:0xb98cff },
+  { id:'ba_e', key:'banshee',    name:'幽藍女妖', zone:1, rar:2, h:1.72, hp:165, tint:0x66ccff },
+  { id:'as_r', key:'assassin',   name:'暗影精靈', zone:2, rar:1, h:1.56, hp:140, tint:0x8affc1 },
+  { id:'go_e', key:'golem',      name:'冰魔像王', zone:2, rar:2, h:1.86, hp:180, tint:0x66ccff },
+  { id:'as_e', key:'assassin',   name:'夜影刺客', zone:2, rar:2, h:1.70, hp:170, tint:0xff9a6a },
+  { id:'fi_l', key:'fire',       name:'金焰聖獸', zone:2, rar:3, h:1.42, hp:205, tint:0xffd700 }
+];
+const ENTRY_BY_ID = {};
+ENTRIES.forEach(function(e){ ENTRY_BY_ID[e.id] = e; });
+
+/* ================= 場景 ================= */
+const r = E.createScene({ bg:0x9fd0f5, fov:56, shadow:true, fog:{ color:0xbfdcf2, near:28, far:110 } });
+const scene = r.scene, camera = r.camera, renderer = r.renderer;
+E.hemiLight(scene, 0xd8ecff, 0x40372a, 0.95);
+const sun = E.sunLight(scene, { intensity:1.25, x:20, y:30, z:14, map:1024, extent:34 });
+scene.add(sun.target);
+
+/* ================= 狀態 ================= */
+const S = {
+  mode:'title',      // title | play | battle
+  paused:false,
+  dexOpen:false,
+  hp:100, maxHp:100, level:1,
+  caught:0,
+  counts:{}, best:{},
+  battle:null,
+  net:null,
+  shake:0, hitstop:0,
+  nearMon:null,
+  resting:0,
+  t:0, hudT:0,
+  zoneIdx:0,
+  zoneLockWarn:0,
+  saveDirty:false
+};
+const player = {
+  obj:new THREE.Group(), pos:new THREE.Vector3(0,0,2.5), yaw:Math.PI, model:null, baseY:0,
+  moving:0, bob:0, atkAnim:0, hpFlash:0
+};
+scene.add(player.obj);
+
+const START = new THREE.Vector3(0, 0, 2.5);
+
+/* ================= 存檔 ================= */
+const SAVE_KEY = 'mon';
+function loadSave(){
+  const d = E.Save.read(SAVE_KEY, null);
+  if(!d) return false;
+  S.counts = d.counts || {};
+  S.best = d.best || {};
+  S.level = d.level || 1;
+  S.caught = 0;
+  ENTRIES.forEach(function(e){ S.caught += (S.counts[e.id] || 0); });
+  S.maxHp = 100 + (S.level - 1) * 5;
+  S.hp = Math.min(S.maxHp, typeof d.hp === 'number' ? d.hp : S.maxHp);
+  return true;
+}
+function writeSave(){
+  E.Save.write(SAVE_KEY, {
+    counts:S.counts, best:S.best, level:S.level, hp:Math.round(S.hp),
+    zones:unlockLevel(), at:Date.now()
+  });
+}
+function unlockLevel(){ // 0=只有草原 1=幽森 2=遺跡 3=幻獸大師
+  if(S.caught >= 9) return 3;
+  if(S.caught >= 6) return 2;
+  if(S.caught >= 3) return 1;
+  return 0;
+}
+
+/* ================= 工具 ================= */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function rand(a,b){ return a+Math.random()*(b-a); }
+function angleTo(a,b){ return Math.atan2(b.x-a.x, b.z-a.z); }
+function angLerp(a,b,t){ let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
+function toast(msg, ms){
+  const t = dom('toast');
+  t.innerHTML = '<div>'+msg+'</div>';
+  t.classList.add('on');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(function(){ t.classList.remove('on'); }, ms || 1900);
+}
+function flash(color){
+  const f = dom('flash');
+  f.style.background = color || '#ff3344';
+  f.style.opacity = '0.55';
+  setTimeout(function(){ f.style.opacity = '0'; }, 60);
+}
+
+/* ================= 程序化地面貼圖 ================= */
+function makeGroundTex(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0,0,256,256);
+  for(let i=0;i<4200;i++){
+    const g = 190 + (Math.random()*65|0);
+    x.fillStyle = 'rgba('+g+','+g+','+g+','+(0.25+Math.random()*0.4).toFixed(2)+')';
+    const s = 1 + Math.random()*3;
+    x.fillRect(Math.random()*256, Math.random()*256, s, s);
+  }
+  x.strokeStyle = 'rgba(150,150,150,0.30)'; x.lineWidth = 3;
+  x.strokeRect(0,0,256,256);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(34,34);
+  t.anisotropy = 4;
+  return t;
+}
+
+/* ================= 世界建置 ================= */
+const worldGeo = [];   // 初始化時建立，之後不再新增
+
+function buildGround(){
+  const geo = new THREE.PlaneGeometry(200, 200, 88, 88);
+  geo.rotateX(-Math.PI/2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const tmp = new THREE.Color(), cA = new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x = pos.getX(i), z = pos.getZ(i);
+    const w = [0,0,0]; let sum = 0;
+    for(let k=0;k<3;k++){
+      const d = Math.hypot(x - ZONES[k].cx, z - ZONES[k].cz);
+      const t = Math.max(0, 1 - d/(ZONES[k].r + 12));
+      const s = t*t; w[k] = s; sum += s;
+    }
+    tmp.setRGB(0,0,0);
+    if(sum < 1e-4){ tmp.setHex(0x3c4a36); }
+    else{
+      for(let k=0;k<3;k++){
+        cA.setHex(ZONES[k].ground);
+        tmp.r += cA.r * w[k] / sum;
+        tmp.g += cA.g * w[k] / sum;
+        tmp.b += cA.b * w[k] / sum;
+      }
+    }
+    const n = 0.86 + Math.random()*0.28;
+    colors[i*3] = clamp(tmp.r*n,0,1);
+    colors[i*3+1] = clamp(tmp.g*n,0,1);
+    colors[i*3+2] = clamp(tmp.b*n,0,1);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const tex = makeGroundTex();
+  const mat = new THREE.MeshLambertMaterial({ map:tex, vertexColors:true });
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true;
+  scene.add(m);
+  worldGeo.push(geo, tex, mat);
+}
+
+function scatter(zone, count, minR, maxR){
+  const out = [];
+  for(let i=0;i<count;i++){
+    const a = Math.random()*Math.PI*2;
+    const rr = minR + Math.random()*(maxR-minR);
+    out.push({ x:zone.cx + Math.cos(a)*rr, z:zone.cz + Math.sin(a)*rr,
+               ry:Math.random()*6.28, s:0.7 + Math.random()*0.7 });
+  }
+  return out;
+}
+function instanced(geo, mat, list, shadow){
+  const m = new THREE.InstancedMesh(geo, mat, list.length);
+  const d = new THREE.Object3D();
+  for(let i=0;i<list.length;i++){
+    const p = list[i];
+    d.position.set(p.x, p.y || 0, p.z);
+    d.rotation.set(0, p.ry || 0, 0);
+    d.scale.setScalar(p.s || 1);
+    d.updateMatrix();
+    m.setMatrixAt(i, d.matrix);
+  }
+  m.castShadow = !!shadow;
+  m.receiveShadow = false;
+  m.frustumCulled = true;
+  scene.add(m);
+  return m;
+}
+
+function buildDecor(){
+  // 草原：灌木 + 石頭
+  const bushGeo = new THREE.IcosahedronGeometry(0.62, 0);
+  const bushMat = new THREE.MeshLambertMaterial({ color:0x3f7a35, flatShading:true });
+  instanced(bushGeo, bushMat, scatter(ZONES[0], 22, 6, 24).map(function(p){ p.s *= 0.9; p.y = 0.32; return p; }), true);
+
+  const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
+  const rockMat = new THREE.MeshLambertMaterial({ color:0x8c8f95, flatShading:true });
+  instanced(rockGeo, rockMat, scatter(ZONES[0], 10, 8, 24).map(function(p){ p.y = 0.25; p.s *= 0.8; return p; }), true);
+
+  // 幽森：樹（樹幹 + 樹冠）
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.5, 6);
+  const trunkMat = new THREE.MeshLambertMaterial({ color:0x4a3423 });
+  const leafGeo = new THREE.ConeGeometry(1.15, 2.8, 7);
+  const leafMat = new THREE.MeshLambertMaterial({ color:0x1f4a2a, flatShading:true });
+  const trees = scatter(ZONES[1], 30, 5, 24);
+  instanced(trunkGeo, trunkMat, trees.map(function(p){ p.y = 0.75; return p; }), true);
+  instanced(leafGeo, leafMat, trees.map(function(p){ p.y = 2.6; p.s *= 1.05; return p; }), true);
+
+  // 遺跡：斷柱 + 石塊
+  const colGeo = new THREE.CylinderGeometry(0.38, 0.42, 2.2, 8);
+  const colMat = new THREE.MeshLambertMaterial({ color:0x9a938a, flatShading:true });
+  const cols = scatter(ZONES[2], 14, 6, 23);
+  instanced(colGeo, colMat, cols.map(function(p){ p.y = 1.1; p.s *= 0.9 + Math.random()*0.5; return p; }), true);
+  const blkGeo = new THREE.BoxGeometry(1.2, 0.6, 0.9);
+  const blkMat = new THREE.MeshLambertMaterial({ color:0x7d7568, flatShading:true });
+  instanced(blkGeo, blkMat, scatter(ZONES[2], 12, 5, 24).map(function(p){ p.y = 0.3; p.ry = Math.random()*3; return p; }), true);
+
+  // 草原與幽森之間的過渡樹叢（走道兩旁）
+  const sideTrees = [];
+  for(let i=0;i<16;i++){
+    const x = rand(-40, 40), z = (Math.random()<0.5 ? -1 : 1) * rand(7, 13);
+    sideTrees.push({ x:x, z:z, ry:Math.random()*6.28, s:0.7+Math.random()*0.6 });
+  }
+  instanced(leafGeo, leafMat, sideTrees.map(function(p){ p.y = 2.4; return p; }), false);
+  instanced(trunkGeo, trunkMat, sideTrees.map(function(p){ p.y = 0.75; return p; }), false);
+
+  // 中央走道（石徑）
+  const pathGeo = new THREE.PlaneGeometry(150, 6, 1, 1);
+  pathGeo.rotateX(-Math.PI/2);
+  const pathMat = new THREE.MeshLambertMaterial({ color:0x8a7f6a, transparent:true, opacity:0.55 });
+  const path = new THREE.Mesh(pathGeo, pathMat);
+  path.position.y = 0.02;
+  path.receiveShadow = true;
+  scene.add(path);
+}
+
+/* ================= 模型載入與模板 ================= */
+const MODELS = ['qchar','spiderling','fire','cat','ghost','golem','banshee','assassin'];
+let GLB = {};
+const TPL = {};       // entryId -> Group（正規化後模板）
+
+function applyTint(root, tint){
+  const c = new THREE.Color(tint);
+  root.traverse(function(o){
+    if(!o.isMesh || !o.material) return;
+    const arr = Array.isArray(o.material) ? o.material : [o.material];
+    const out = arr.map(function(m){
+      const n = m.clone();
+      if(n.color) n.color.lerp(c, 0.42);
+      if(n.emissive){ n.emissive.copy(c).multiplyScalar(0.3); }
+      return n;
+    });
+    o.material = Array.isArray(o.material) ? out : out[0];
+  });
+}
+
+function buildTemplates(){
+  ENTRIES.forEach(function(en){
+    const g = E.cloneModel(GLB[en.key]);
+    E.normalize(g, en.h);
+    if(en.tint) applyTint(g, en.tint);
+    const wrap = new THREE.Group();
+    wrap.add(g);
+    TPL[en.id] = wrap;
+  });
+  // 玩家
+  const pg = E.cloneModel(GLB.qchar);
+  E.normalize(pg, 1.58);
+  pg.traverse(function(o){ if(o.isMesh){ o.castShadow = true; } });
+  player.model = pg;
+  player.baseY = pg.position.y;
+  player.obj.add(pg);
+
+  // 幻獸球（玩家腰側的小光球）
+  const orbGeo = new THREE.SphereGeometry(0.13, 12, 10);
+  const orbMat = new THREE.MeshBasicMaterial({ color:0x9fe6ff });
+  const orb = new THREE.Mesh(orbGeo, orbMat);
+  orb.position.set(0.34, 0.85, -0.16);
+  player.obj.add(orb);
+  player.orb = orb;
+  worldGeo.push(orbGeo, orbMat);
+}
+
+/* ================= 幻獸 ================= */
+const WILD = [];   // { entry, obj, baseY, home, r, phase, speed, state, hp, timer, scale }
+const MON_PER_ENTRY = 2;
+
+function makeWild(en, i){
+  const obj = THREE.SkeletonUtils.clone(TPL[en.id]);
+  obj.traverse(function(o){ if(o.isMesh){ o.castShadow = true; } });
+  const shadow = E.blobShadow(0.55);
+  shadow.position.y = 0.02;
+  obj.add(shadow);
+  scene.add(obj);
+  const zone = ZONES[en.zone];
+  const a = Math.random()*Math.PI*2;
+  const rr = rand(6, zone.r - 8);
+  const home = new THREE.Vector3(zone.cx + Math.cos(a)*rr, 0, zone.cz + Math.sin(a)*rr);
+  const w = {
+    entry:en, obj:obj, baseY:0, home:home.clone(), r:rand(3.5, 7),
+    phase:Math.random()*6.28, speed:rand(0.7, 1.4),
+    state:'idle', hp:en.hp, hpMax:en.hp, timer:0,
+    target:home.clone(), facing:Math.random()*6.28,
+    scale:1, scaleBase:1, active:true, lungeT:1, lungeDir:new THREE.Vector3(),
+    idx:i
+  };
+  obj.position.copy(home);
+  WILD.push(w);
+  return w;
+}
+
+function respawn(w, delay){
+  w.state = 'gone';
+  w.timer = delay == null ? 22 : delay;
+  w.obj.visible = false;
+  w.active = false;
+}
+function reviveWild(w){
+  const zone = ZONES[w.entry.zone];
+  const a = Math.random()*Math.PI*2;
+  const rr = rand(6, zone.r - 8);
+  w.home.set(zone.cx + Math.cos(a)*rr, 0, zone.cz + Math.sin(a)*rr);
+  w.obj.position.copy(w.home);
+  w.obj.scale.setScalar(1);
+  w.scale = 1;
+  w.hp = w.entry.hp; w.hpMax = w.entry.hp;
+  w.obj.visible = true;
+  w.active = true;
+  w.state = 'idle';
+  w.target.copy(w.home);
+  w.obj.rotation.y = Math.random()*6.28;
+}
+
+function updateWild(dt){
+  for(let i=0;i<WILD.length;i++){
+    const w = WILD[i];
+    if(w.state === 'gone'){
+      w.timer -= dt;
+      if(w.timer <= 0) reviveWild(w);
+      continue;
+    }
+    if(w.state === 'battle') continue;
+    if(w.state === 'fleeing'){
+      w.obj.position.addScaledVector(w.fleeDir, dt*7);
+      w.obj.position.y = Math.abs(Math.sin(w.phase + S.t*8))*0.12;
+      w.timer -= dt;
+      if(w.timer <= 0){ respawn(w, 16); }
+      continue;
+    }
+    // 漫遊
+    const toT = w.target.clone().sub(w.obj.position); toT.y = 0;
+    if(toT.length() < 0.5){
+      const a = Math.random()*Math.PI*2;
+      const rr = Math.random()*w.r;
+      w.target.set(w.home.x + Math.cos(a)*rr, 0, w.home.z + Math.sin(a)*rr);
+    } else {
+      toT.normalize();
+      w.obj.position.x += toT.x * w.speed * dt;
+      w.obj.position.z += toT.z * w.speed * dt;
+      w.facing = angLerp(w.facing, Math.atan2(toT.x, toT.z), Math.min(1, dt*4));
+    }
+    w.phase += dt * (1.6 + (i%3)*0.25);
+    // 待機動作：上下浮動 + 左右擺動
+    w.obj.position.y = Math.sin(w.phase)*0.07 + Math.abs(Math.sin(w.phase*2.2))*0.05;
+    w.obj.rotation.y = w.facing + Math.sin(w.phase*0.8)*0.16;
+    w.obj.rotation.z = Math.sin(w.phase*0.9)*0.05;
+  }
+}
+
+/* ================= 地形可行走判定 ================= */
+function inZone(x, z, idx){
+  return Math.hypot(x - ZONES[idx].cx, z - ZONES[idx].cz) < ZONES[idx].r;
+}
+function walkable(x, z){
+  const ul = unlockLevel();
+  for(let k=0;k<3;k++){
+    if(inZone(x,z,k)){
+      if(k > ul) return false;   // 未解鎖
+      return true;
+    }
+  }
+  // 中央走道
+  if(Math.abs(z) < 4.2 && x > -66 && x < 66) return true;
+  return false;
+}
+function lockedZoneAt(x, z){
+  const ul = unlockLevel();
+  for(let k=0;k<3;k++){
+    if(k > ul && inZone(x,z,k)) return k;
+  }
+  return -1;
+}
+
+/* ================= 玩家移動 ================= */
+const PLAYER_H = 1.58;
+const CAM_TARGET_Y = PLAYER_H * 0.55;
+const ZOOM_MIN = 0.55, ZOOM_MAX = 2.4;
+const CAM_BASE_PLAY = 7.6, CAM_BASE_TITLE = 9.5;
+const cam = { yaw:0, pitch:0.42, dist:CAM_BASE_PLAY, base:CAM_BASE_PLAY,
+  zoom:clamp(E.Save.read('camzoom', 1) || 1, ZOOM_MIN, ZOOM_MAX),
+  pos:new THREE.Vector3(), look:new THREE.Vector3() };
+const keys = {};
+window.addEventListener('keydown', function(e){
+  keys[e.code] = true;
+  E.Audio.resume();
+  if(e.code === 'Escape' || e.code === 'KeyP'){
+    if(S.mode === 'battle' && !S.dexOpen) { e.preventDefault(); flee(); }
+    else togglePause();
+    return;
+  }
+  if(S.mode === 'title') return;
+  if(e.code === 'Space'){
+    e.preventDefault();
+    if(S.mode === 'battle') attack();
+    else tryChallenge();
+  }
+  if(e.code === 'KeyF' && S.mode === 'battle'){ e.preventDefault(); throwNet(); }
+  if(e.code === 'KeyR'){ e.preventDefault(); rest(); }
+  if(e.code === 'KeyQ'){ e.preventDefault(); toggleDex(); }
+}, { passive:false });
+window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+
+let joystick = null, camDrag = null;
+
+function inputVec(){
+  const v = joystick.value();
+  let x = v.x, y = v.y;
+  // 觸控搖桿與鍵盤已在 value() 內合併
+  return { x:x, y:y, active:v.active };
+}
+
+function updatePlayer(dt){
+  if(S.mode !== 'play' || S.dexOpen || S.paused) { return; }
+  const v = inputVec();
+  const spd = 5.2;
+  let mx = v.x, mz = v.y;
+  if(v.active){
+    // 相對鏡頭
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    const wx = mx * c - mz * s;
+    const wz = mx * s + mz * c;
+    const nx = player.pos.x + wx * spd * dt;
+    const nz = player.pos.z + wz * spd * dt;
+    let okX = walkable(nx, player.pos.z);
+    let okZ = walkable(player.pos.x, nz);
+    if(okX) player.pos.x = nx;
+    if(okZ) player.pos.z = nz;
+    if(!okX && !okZ){
+      const lz = lockedZoneAt(nx, nz);
+      if(lz >= 0 && S.t - S.zoneLockWarn > 2.5){
+        S.zoneLockWarn = S.t;
+        const need = lz === 1 ? 3 : 6;
+        toast('需要捕捉 ' + need + ' 隻幻獸才能進入' + ZONES[lz].name);
+        E.Audio.beep(180, 0.16, 'square', 0.1, 120);
+      }
+    }
+    const tgt = Math.atan2(wx, wz);
+    player.yaw = angLerp(player.yaw, tgt, Math.min(1, dt*10));
+    player.moving = 1;
+  } else {
+    player.moving = Math.max(0, player.moving - dt*4);
+  }
+  player.pos.x = clamp(player.pos.x, -100, 100);
+  player.pos.z = clamp(player.pos.z, -100, 100);
+  player.obj.position.copy(player.pos);
+  player.obj.rotation.y = player.yaw;
+
+  // 走路彈跳
+  player.bob += dt * (6 + player.moving*6);
+  if(player.model){
+    player.model.position.y = player.baseY + Math.abs(Math.sin(player.bob)) * 0.07 * player.moving;
+    player.model.rotation.z = Math.sin(player.bob) * 0.05 * player.moving;
+    player.model.rotation.x = -0.10 * player.moving;
+  }
+  if(player.orb){
+    player.orb.position.y = 0.85 + Math.sin(S.t*2.4)*0.05;
+    player.orb.rotation.y += dt*2;
+  }
+  // 休息回血
+  if(S.resting > 0 && S.mode === 'play'){
+    S.resting -= dt;
+    S.hp = Math.min(S.maxHp, S.hp + S.maxHp * 0.55 * dt);
+    if(Math.random() < dt*8) E.burst(scene, player.pos.clone().add(new THREE.Vector3(0,1.2,0)), 0x8ff0b0, 5, { speed:1.6, size:0.1, life:0.5 });
+    if(S.resting <= 0){ S.hp = S.maxHp; toast('精神飽滿！'); }
+  }
+  // 最近的幻獸
+  let best = null, bd = 1e9;
+  for(let i=0;i<WILD.length;i++){
+    const w = WILD[i];
+    if(!w.active || w.state !== 'idle') continue;
+    const d = Math.hypot(w.obj.position.x - player.pos.x, w.obj.position.z - player.pos.z);
+    if(d < bd){ bd = d; best = w; }
+  }
+  S.nearMon = (best && bd < 7) ? { mon:best, d:bd } : null;
+}
+
+/* ================= 鏡頭 ================= */
+// 玩家固定在畫面正中央：注視點就是角色本身（胸口高度），不加任何 look-ahead。
+function camTarget(){
+  return new THREE.Vector3(player.pos.x, player.pos.y + CAM_TARGET_Y, player.pos.z);
+}
+function applyZoom(v, silent){
+  if(v != null) cam.zoom = clamp(v, ZOOM_MIN, ZOOM_MAX);
+  cam.dist = Math.max(cam.base * cam.zoom, PLAYER_H * 0.8);
+  if(!silent){ E.Save.write('camzoom', +cam.zoom.toFixed(3)); }
+  return cam.zoom;
+}
+function zoomBy(f){
+  applyZoom(cam.zoom * f);
+  E.Audio.beep(f > 1 ? 300 : 420, 0.04, 'sine', 0.05);
+}
+function updateCamera(dt, force){
+  const d = camDrag.consume();
+  if(!S.dexOpen && !S.paused){
+    cam.yaw -= d.dx;
+    cam.pitch = clamp(cam.pitch + d.dy, 0.08, 1.15);
+  }
+  const target = camTarget();
+  const dist = Math.max(cam.base * cam.zoom, PLAYER_H * 0.8);
+  cam.dist = dist;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const want = new THREE.Vector3(
+    target.x + Math.sin(cam.yaw) * dist * cp,
+    target.y + sp * dist,
+    target.z + Math.cos(cam.yaw) * dist * cp
+  );
+  if(force) camera.position.copy(want);
+  else camera.position.lerp(want, 1 - Math.exp(-8*dt));
+  camera.lookAt(target);
+  cam.pos.copy(camera.position); cam.look.copy(target);
+}
+
+// 戰鬥鏡頭：注視點取玩家與幻獸中點（略偏幻獸 0.55），兩者都留在畫面內；
+// 縮放同樣作用在拉近距離上（zoom 小 = 更近的特寫）。直式窄畫面會自動退遠，避免兩者被擠到邊緣。
+function updateBattleCam(dt, force){
+  const B = S.battle; if(!B) return;
+  const mp = B.mon.obj.position;
+  const mid = player.pos.clone().lerp(mp, 0.55); mid.y = 1.15;
+  const dir = mp.clone().sub(player.pos); dir.y = 0;
+  if(dir.lengthSq() < 1e-4) dir.set(0,0,1);
+  dir.normalize();
+  const right = new THREE.Vector3(-dir.z, 0, dir.x);
+  const z = cam.zoom;
+  const aspect = camera.aspect || 1.6;
+  const k = clamp(1.15 / Math.max(0.3, aspect), 1, 2.2);
+  const want = mid.clone().addScaledVector(right, 3.6*z*k).addScaledVector(dir, -1.2*z*k);
+  want.y += 1.9 * (0.65 + 0.35*z) * Math.pow(k, 0.7);
+  if(force) camera.position.copy(want);
+  else camera.position.lerp(want, 1 - Math.exp(-5*dt));
+  camera.lookAt(mid);
+  cam.pos.copy(camera.position); cam.look.copy(mid);
+  cam.dist = camera.position.distanceTo(mid);
+}
+
+/* ================= 戰鬥 ================= */
+function nearestMon(maxD){
+  let best = null, bd = 1e9;
+  for(let i=0;i<WILD.length;i++){
+    const w = WILD[i];
+    if(!w.active || w.state !== 'idle') continue;
+    const d = Math.hypot(w.obj.position.x - player.pos.x, w.obj.position.z - player.pos.z);
+    if(d < bd){ bd = d; best = w; }
+  }
+  if(best && bd <= (maxD == null ? 3.6 : maxD)) return { mon:best, d:bd };
+  return null;
+}
+
+function tryChallenge(){
+  if(S.mode !== 'play' || S.paused || S.dexOpen) return { ok:false, why:'mode' };
+  const near = nearestMon(3.6);
+  if(!near){ toast('附近沒有可挑戰的幻獸（靠近 3 單位內）'); return { ok:false, why:'none' }; }
+  return startBattle(near.mon);
+}
+
+function startBattle(w){
+  S.mode = 'battle';
+  S.battle = { mon:w, hp:w.hp, hpMax:w.hpMax, t:0, lungeT:1, dir:new THREE.Vector3(),
+               playerAtk:0, flash:0, over:false };
+  w.state = 'battle';
+  w.hp = w.hpMax;  // 進入戰鬥回滿（未受傷前）
+  S.battle.hp = w.hp;
+  w.obj.position.y = 0;
+  w.obj.scale.setScalar(1);
+  w.battlePos = w.obj.position.clone();
+  // 面向玩家
+  w.obj.rotation.y = angleTo(w.obj.position, player.pos);
+  player.obj.rotation.y = angleTo(player.pos, w.obj.position);
+  dom('battle').classList.add('on');
+  dom('acts').style.display = 'none';
+  dom('nearHint').classList.remove('on');
+  updateBattleUI();
+  E.Audio.beep(520, 0.1, 'square', 0.1, 880);
+  E.Audio.beep(780, 0.14, 'triangle', 0.1);
+  return { ok:true, entry:w.entry.id, hp:w.hp, name:w.entry.name };
+}
+
+function captureRate(hp, hpMax){
+  const ratio = clamp(hp / hpMax, 0, 1);
+  return clamp(0.10 + (1 - ratio) * 0.95, 0.10, 1.0);
+}
+
+function updateBattleUI(){
+  const B = S.battle; if(!B) return;
+  const en = B.mon.entry;
+  dom('bName').textContent = en.name;
+  const rarEl = dom('bRar');
+  rarEl.textContent = RAR[en.rar];
+  rarEl.className = 'r' + en.rar;
+  const p = clamp(B.hp / B.hpMax, 0, 1);
+  dom('bHpFill').style.width = (p*100).toFixed(1) + '%';
+  const rate = B.hp <= 0 ? 1 : captureRate(B.hp, B.hpMax);
+  dom('bRate').innerHTML = '捕捉率 <b>' + Math.round(rate*100) + '%</b>';
+}
+
+function attack(){
+  const B = S.battle;
+  if(!B || B.over) return { ok:false };
+  if(S.net) return { ok:false, why:'net' };
+  const dmg = Math.round(rand(18, 25));
+  B.hp = Math.max(0, B.hp - dmg);
+  B.mon.hp = B.hp;
+  B.flash = 1; B.playerAtk = 1;
+  B.lungeT = 0;
+  B.dir.copy(B.mon.obj.position).sub(player.pos); B.dir.y = 0; B.dir.normalize();
+  S.hitstop = 0.05;
+  S.shake = 0.22;
+  E.Audio.hit();
+  const hp3 = B.mon.obj.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+  E.burst(scene, hp3, 0xffcf5c, 14, { speed:5, size:0.13, life:0.5 });
+  G.ft.spawn('-' + dmg, hp3, camera, '#ffd166', 22);
+
+  // 幻獸反擊
+  let dead = false;
+  if(B.hp > 0){
+    S.hp -= 8;
+    player.hpFlash = 1;
+    E.Audio.hurt();
+    S.shake = 0.3;
+    if(S.hp <= 0){
+      S.hp = 0;
+      dead = true;
+    }
+  }
+  updateBattleUI();
+  writeSave();
+  if(B.hp <= 0){
+    // 昏厥 → 必定捕捉
+    const res = doCapture(true);
+    return { ok:true, dmg:dmg, mhp:B.hp, hp:S.hp, fainted:true, capture:res };
+  }
+  if(dead){
+    defeat();
+    return { ok:true, dmg:dmg, mhp:B.hp, hp:S.hp, dead:true };
+  }
+  return { ok:true, dmg:dmg, mhp:B.hp, hp:S.hp, rate:captureRate(B.hp, B.hpMax) };
+}
+
+function doCapture(auto){
+  const B = S.battle; if(!B || B.over) return null;
+  B.over = true;
+  const en = B.mon.entry;
+  const rate = auto ? 1 : captureRate(B.hp, B.hpMax);
+  const roll = Math.random();
+  const ok = auto || roll < rate;
+
+  if(ok){
+    S.counts[en.id] = (S.counts[en.id] || 0) + 1;
+    S.caught++;
+    // 個體值
+    const strength = Math.round(clamp(58 + Math.random()*42 + en.rar*4, 40, 100));
+    if(!S.best[en.id] || S.best[en.id].s < strength){
+      S.best[en.id] = { s:strength, lv:1 + Math.floor(S.counts[en.id]/2) };
+    }
+    // 升級
+    const nl = clamp(1 + Math.floor(S.caught/3), 1, 10);
+    const leveled = nl > S.level;
+    S.level = nl;
+    S.maxHp = 100 + (S.level-1)*5;
+    // 動畫：縮小飛向玩家
+    S.net = { t:0, ok:true, mon:B.mon, from:B.mon.obj.position.clone(), scale0:B.mon.obj.scale.x };
+    const p = B.mon.obj.position.clone().add(new THREE.Vector3(0,1,0));
+    E.burst(scene, p, 0xffe066, 26, { speed:6, size:0.16, life:0.8 });
+    E.Audio.win();
+    toast('捕捉成功！<br>' + en.name + ' 已收入圖鑑（個體值 ' + strength + '）', 2200);
+    if(leveled) setTimeout(function(){ toast('玩家升級！Lv.' + S.level + '　最大血量 ' + S.maxHp); }, 1200);
+    const ul = unlockLevel();
+    if(S.caught === 3) setTimeout(function(){ toast('解鎖新區域：<b>幽森</b>', 2400); E.Audio.levelup(); }, 900);
+    if(S.caught === 6) setTimeout(function(){ toast('解鎖新區域：<b>遺跡</b>', 2400); E.Audio.levelup(); }, 900);
+    if(S.caught === 9) setTimeout(function(){ toast('獲得稱號：<b>幻獸大師</b>（傳說幻獸已現身）', 2600); E.Audio.levelup(); }, 900);
+    writeSave();
+    return { ok:true, rate:rate, roll:roll, entry:en.id, name:en.name, count:S.counts[en.id], total:S.caught };
+  } else {
+    // 失敗 → 逃跑
+    const m = B.mon;
+    m.state = 'fleeing';
+    m.fleeDir = m.obj.position.clone().sub(player.pos); m.fleeDir.y = 0;
+    if(m.fleeDir.lengthSq() < 1e-4) m.fleeDir.set(1,0,0);
+    m.fleeDir.normalize();
+    m.timer = 0.75;
+    S.net = { t:0, ok:false, mon:m };
+    E.Audio.lose();
+    toast('捕捉失敗，' + en.name + ' 逃走了！');
+    return { ok:false, rate:rate, roll:roll, entry:en.id, name:en.name };
+  }
+}
+
+function throwNet(){
+  const B = S.battle;
+  if(!B || B.over) return { ok:false };
+  if(S.net) return { ok:false, why:'busy' };
+  E.Audio.beep(320, 0.12, 'sine', 0.12, 700);
+  const res = doCapture(false);
+  writeSave();
+  return res;
+}
+
+function flee(){
+  if(S.mode !== 'battle') return { ok:false };
+  const B = S.battle;
+  if(B && !B.over){
+    B.over = true;
+    const m = B.mon;
+    m.state = 'fleeing';
+    m.fleeDir = m.obj.position.clone().sub(player.pos).setY(0).normalize();
+    m.timer = 0.7;
+  }
+  endBattle();
+  toast('你撤退了');
+  return { ok:true };
+}
+
+function endBattle(){
+  S.battle = null;
+  S.net = null;
+  S.mode = 'play';
+  dom('battle').classList.remove('on');
+  dom('acts').style.display = '';
+  updateHud();
+}
+
+function defeat(){
+  S.hp = 0;
+  flash('#ff3344');
+  E.Audio.lose();
+  S.shake = 0.6;
+  const B = S.battle;
+  if(B){
+    B.over = true;
+    const m = B.mon;
+    m.state = 'fleeing';
+    m.fleeDir = m.obj.position.clone().sub(player.pos).setY(0).normalize();
+    m.timer = 0.6;
+  }
+  setTimeout(function(){
+    endBattle();
+    player.pos.copy(START);
+    player.obj.position.copy(START);
+    S.hp = S.maxHp;
+    S.mode = 'play';
+    toast('你被擊倒了…回到起點並完全恢復', 2400);
+    writeSave();
+  }, 500);
+  return { ok:true, dead:true };
+}
+
+function rest(){
+  if(S.mode !== 'play'){ return { ok:false, why:'battle' }; }
+  const d = Math.hypot(player.pos.x - START.x, player.pos.z - START.z);
+  if(d > 8){ toast('要回到起點（草原中央）才能休息'); return { ok:false, why:'far', d:d }; }
+  if(S.hp >= S.maxHp){ toast('精神狀態良好，不需要休息'); return { ok:false, why:'full' }; }
+  S.resting = 1.6;
+  E.Audio.beep(520, 0.2, 'sine', 0.12, 780);
+  toast('休息中…');
+  return { ok:true };
+}
+
+/* ================= 特效：捕捉網 ================= */
+let netMesh = null;
+function buildNet(){
+  const g = new THREE.Group();
+  const ringGeo = new THREE.TorusGeometry(0.55, 0.028, 6, 22);
+  const mat = new THREE.MeshBasicMaterial({ color:0xbff4ff, transparent:true, opacity:0.9 });
+  for(let i=0;i<3;i++){
+    const m = new THREE.Mesh(ringGeo, mat);
+    m.rotation.x = Math.PI/2;
+    m.position.y = i * 0.18;
+    m.scale.setScalar(1 - i*0.16);
+    g.add(m);
+  }
+  // 網線（線段，一次性建立）
+  const pts = [];
+  for(let i=0;i<10;i++){
+    const a = i/10*Math.PI*2;
+    pts.push(new THREE.Vector3(Math.cos(a)*0.55, -0.1, Math.sin(a)*0.55));
+    pts.push(new THREE.Vector3(Math.cos(a)*0.10, 0.36, Math.sin(a)*0.10));
+  }
+  const lg = new THREE.BufferGeometry().setFromPoints(pts);
+  const lm = new THREE.LineBasicMaterial({ color:0x9fe6ff, transparent:true, opacity:0.7 });
+  g.add(new THREE.LineSegments(lg, lm));
+  g.visible = false;
+  scene.add(g);
+  netMesh = g;
+  worldGeo.push(ringGeo, mat, lg, lm);
+}
+
+/* ================= 更新：特效與鏡頭 ================= */
+function updateFx(dt){
+  // 捕捉網
+  if(S.net && S.battle){
+    const n = S.net;
+    n.t += dt;
+    const B = S.battle;
+    const from = player.pos.clone().add(new THREE.Vector3(0,1.3,0));
+    const to = B.mon.obj.position.clone().add(new THREE.Vector3(0,0.9,0));
+    const k = clamp(n.t / 0.42, 0, 1);
+    netMesh.visible = true;
+    netMesh.position.lerpVectors(from, to, k);
+    netMesh.position.y += Math.sin(k*Math.PI)*1.5;
+    netMesh.scale.setScalar(0.6 + k*0.9);
+    netMesh.rotation.x += dt*6;
+    netMesh.rotation.z += dt*4;
+    if(k >= 1){
+      netMesh.scale.setScalar(1.6);
+      if(n.ok){
+        // 幻獸縮小飛向玩家
+        const m = n.mon;
+        const kk = clamp((n.t-0.42)/0.55, 0, 1);
+        m.obj.position.lerpVectors(n.from, player.pos.clone().add(new THREE.Vector3(0,1.0,0)), kk);
+        m.obj.position.y += Math.sin(kk*Math.PI)*1.2;
+        m.obj.scale.setScalar(Math.max(0.02, 1-kk));
+        m.obj.rotation.y += dt*10;
+        if(kk >= 1){
+          m.obj.visible = false; m.active = false; m.state = 'gone'; m.timer = 24;
+          netMesh.visible = false;
+          S.net = null;
+          endBattle();
+        }
+      } else {
+        if(n.t > 0.75){
+          netMesh.visible = false;
+          S.net = null;
+          endBattle();
+        }
+      }
+    }
+  } else if(netMesh){
+    netMesh.visible = false;
+  }
+
+  // 幻獸攻擊動畫（前傾衝撞）
+  const B = S.battle;
+  if(B){
+    const m = B.mon;
+    if(B.lungeT < 1){
+      B.lungeT = Math.min(1, B.lungeT + dt*3.6);
+      const k = Math.sin(B.lungeT*Math.PI);
+      const bp = m.battlePos || m.obj.position;
+      m.obj.position.x = bp.x + B.dir.x * k * 0.85;
+      m.obj.position.z = bp.z + B.dir.z * k * 0.85;
+      m.obj.position.y = k * 0.1;
+      m.obj.rotation.x = -k*0.3;
+    } else {
+      m.obj.rotation.x = 0;
+    }
+    m.obj.rotation.y = angLerp(m.obj.rotation.y, angleTo(m.obj.position, player.pos), Math.min(1,dt*6));
+    if(B.flash > 0){
+      B.flash = Math.max(0, B.flash - dt*4);
+      m.obj.scale.setScalar(1 + B.flash*0.12);
+    }
+    if(B.playerAtk > 0){
+      B.playerAtk = Math.max(0, B.playerAtk - dt*3);
+      player.obj.position.copy(player.pos).addScaledVector(
+        new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw)), B.playerAtk*0.35);
+      player.model.rotation.x = -B.playerAtk*0.45;
+    }
+  }
+  if(player.hpFlash > 0) player.hpFlash = Math.max(0, player.hpFlash - dt*3);
+  if(S.shake > 0) S.shake = Math.max(0, S.shake - dt*1.8);
+}
+
+/* ================= 環境（天空／霧色跟隨區域） ================= */
+const skyA = new THREE.Color(), sunA = new THREE.Color(), fogA = new THREE.Color();
+function updateEnv(dt){
+  let zi = -1;
+  for(let k=0;k<3;k++){ if(inZone(player.pos.x, player.pos.z, k)){ zi = k; break; } }
+  if(zi < 0){
+    let bd = 1e9;
+    for(let k=0;k<3;k++){
+      const d = Math.hypot(player.pos.x - ZONES[k].cx, player.pos.z - ZONES[k].cz);
+      if(d < bd){ bd = d; zi = k; }
+    }
+  }
+  S.zoneIdx = zi;
+  const Z = ZONES[zi];
+  skyA.setHex(Z.sky); fogA.setHex(Z.fog); sunA.setHex(Z.sun);
+  scene.background.lerp(skyA, 1 - Math.exp(-2*dt));
+  scene.fog.color.lerp(fogA, 1 - Math.exp(-2*dt));
+  sun.color.lerp(sunA, 1 - Math.exp(-2*dt));
+  // 陰影跟隨玩家
+  sun.position.set(player.pos.x + 18, 30, player.pos.z + 14);
+  sun.target.position.copy(player.pos);
+}
+
+/* ================= 圖鑑 ================= */
+let pv = null;
+function ensurePreview(){
+  if(pv) return pv;
+  const R = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  R.setPixelRatio(1);
+  R.setSize(180, 180, false);
+  R.domElement.style.width = '100%';
+  R.domElement.style.height = '100%';
+  R.domElement.style.display = 'block';
+  dom('pvCanvas').appendChild(R.domElement);
+  const sc = new THREE.Scene();
+  const camP = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
+  camP.position.set(0, 1.55, 3.5);
+  camP.lookAt(0, 0.85, 0);
+  sc.add(new THREE.HemisphereLight(0xd8ecff, 0x2a2118, 1.15));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.15);
+  dl.position.set(3, 6, 5);
+  sc.add(dl);
+  const discGeo = new THREE.CircleGeometry(1.05, 26);
+  const discMat = new THREE.MeshBasicMaterial({ color:0x2a5a8a, transparent:true, opacity:0.35 });
+  const disc = new THREE.Mesh(discGeo, discMat);
+  disc.rotation.x = -Math.PI/2;
+  disc.position.y = 0.01;
+  sc.add(disc);
+  pv = { R:R, sc:sc, cam:camP, obj:null, spin:0 };
+  return pv;
+}
+function setPreview(entryId){
+  const P = ensurePreview();
+  if(P.obj){ P.sc.remove(P.obj); P.obj = null; }
+  const en = ENTRY_BY_ID[entryId];
+  if(!en) return;
+  const o = THREE.SkeletonUtils.clone(TPL[en.id]);
+  P.sc.add(o);
+  P.obj = o;
+  P.spin = 0;
+  dom('pvName').innerHTML = '<b>' + en.name + '</b><br>' + RAR[en.rar] + '・' + ZONES[en.zone].name;
+}
+function drawPreview(dt){
+  if(!pv || !pv.obj) return;
+  pv.spin += dt * 0.9;
+  pv.obj.rotation.y = pv.spin;
+  pv.R.render(pv.sc, pv.cam);
+}
+
+function buildDexGrid(){
+  const grid = dom('dexGrid');
+  grid.innerHTML = '';
+  ENTRIES.forEach(function(en, i){
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.dataset.id = en.id;
+    grid.appendChild(c);
+  });
+  refreshDexGrid();
+}
+function refreshDexGrid(){
+  const grid = dom('dexGrid');
+  let got = 0;
+  ENTRIES.forEach(function(en){
+    if((S.counts[en.id]||0) > 0) got++;
+  });
+  dom('dexStat').textContent = got + ' / 12 種　共捕捉 ' + S.caught + ' 隻';
+  for(let i=0;i<grid.children.length;i++){
+    const c = grid.children[i];
+    const en = ENTRIES[i];
+    const n = S.counts[en.id] || 0;
+    const b = S.best[en.id];
+    const col = ['#9fb4c9','#6fd0ff','#c79bff','#ffd76a'][en.rar];
+    c.className = 'cell' + (n ? '' : ' lock');
+    c.innerHTML = '<div class="nm"><span class="dot" style="background:' + col + '"></span>' +
+      (n ? en.name : '？？？') + '</div>' +
+      '<div class="ct">' + (n ? ('×' + n + '　最佳 ' + (b ? b.s : '-')) : (RAR[en.rar] + '・' + ZONES[en.zone].name)) + '</div>';
+  }
+}
+function openDex(){
+  if(S.mode === 'battle') return { ok:false, why:'battle' };
+  S.dexOpen = true;
+  dom('dex').classList.add('on');
+  ensurePreview();
+  refreshDexGrid();
+  E.Audio.beep(660, 0.06, 'square', 0.08);
+  return { ok:true };
+}
+function closeDex(){
+  S.dexOpen = false;
+  dom('dex').classList.remove('on');
+  E.Audio.beep(440, 0.06, 'square', 0.07);
+}
+function toggleDex(){
+  if(S.dexOpen) closeDex(); else openDex();
+}
+
+/* ================= HUD ================= */
+function updateHud(){
+  const p = clamp(S.hp / S.maxHp, 0, 1);
+  dom('hpFill').style.width = (p*100).toFixed(1) + '%';
+  dom('hpTxt').textContent = Math.round(S.hp) + ' / ' + S.maxHp;
+  const ul = unlockLevel();
+  dom('zoneName').textContent = ZONES[S.zoneIdx].name;
+  dom('zoneSub').textContent = '已捕捉 ' + S.caught + ' 隻';
+  const zl = ['草原', '幽森', '遺跡'];
+  const nextLock = ul < 2 ? ('　下個區域需 ' + (ul === 0 ? 3 : 6) + ' 隻') : '';
+  dom('lvTxt').textContent = 'Lv.' + S.level + ' · 圖鑑 ' + (function(){
+    let c=0; ENTRIES.forEach(function(e){ if((S.counts[e.id]||0)>0) c++; }); return c;
+  })() + '/12' + nextLock;
+  const near = S.nearMon;
+  const hint = dom('nearHint');
+  if(S.mode === 'play' && near){
+    hint.classList.add('on');
+    hint.textContent = '附近：' + near.mon.entry.name + '（' + near.d.toFixed(1) + '）';
+    dom('btnChallenge').disabled = false;
+  } else {
+    hint.classList.remove('on');
+    dom('btnChallenge').disabled = true;
+  }
+}
+
+/* ================= 主迴圈 ================= */
+function stepLogic(dt){
+  S.t += dt;
+  if(S.paused || S.dexOpen){
+    if(S.mode === 'play') updateCamera(dt, false);
+    return;
+  }
+  if(S.hitstop > 0){ S.hitstop -= dt; return; }
+  if(S.mode === 'title'){
+    cam.yaw += dt * 0.18;
+    cam.base = CAM_BASE_TITLE;
+    updateCamera(dt, false);
+    // 待機幻獸也要動
+    updateWild(dt);
+    return;
+  }
+  if(S.mode === 'play'){
+    cam.base = CAM_BASE_PLAY;
+    updatePlayer(dt);
+    updateWild(dt);
+    updateCamera(dt, false);
+    updateFx(dt);
+    updateEnv(dt);
+  } else if(S.mode === 'battle'){
+    updateBattleCam(dt);
+    updateWild(dt);
+    updateFx(dt);
+    updateEnv(dt);
+  }
+  G.ft.update(dt, camera);
+  S.hudT += dt;
+  if(S.hudT > 0.12){ S.hudT = 0; updateHud(); }
+  if(S.mode === 'battle') updateBattleUI();
+}
+
+function draw(){
+  if(S.shake > 0){
+    const s = S.shake * 0.25;
+    camera.position.x += (Math.random()-0.5) * s;
+    camera.position.y += (Math.random()-0.5) * s;
+  }
+  renderer.render(scene, camera);
+  if(S.dexOpen) drawPreview(0.016);
+}
+
+/* ================= 啟動 ================= */
+function bindUI(){
+  const resumeAudio = function(){ E.Audio.resume(); };
+  ['pointerdown','keydown','touchstart'].forEach(function(ev){
+    window.addEventListener(ev, resumeAudio, { passive:true });
+  });
+
+  dom('btnStart').addEventListener('click', function(){ E.Audio.click(); startGame(); });
+  dom('btnWipe').addEventListener('click', wipe);
+  dom('btnWipe2').addEventListener('click', wipe);
+  dom('btnPause').addEventListener('click', function(){ E.Audio.click(); togglePause(); });
+  dom('btnResume').addEventListener('click', function(){ E.Audio.click(); togglePause(); });
+  dom('btnBackTitle').addEventListener('click', function(){ E.Audio.click(); S.paused = false; dom('pause').classList.remove('on'); backToTitle(); });
+  dom('btnChallenge').addEventListener('click', function(){ E.Audio.click(); tryChallenge(); });
+  dom('btnRest').addEventListener('click', function(){ E.Audio.click(); rest(); });
+  dom('btnDex').addEventListener('click', function(){ E.Audio.click(); openDex(); });
+  dom('btnDexClose').addEventListener('click', function(){ closeDex(); });
+  dom('btnAttack').addEventListener('click', function(){ E.Audio.click(); attack(); });
+  dom('btnNet').addEventListener('click', function(){ E.Audio.click(); throwNet(); });
+  dom('btnFlee').addEventListener('click', function(){ E.Audio.click(); flee(); });
+
+  /* ---- 縮放：右側＋／－按鈕、滑鼠滾輪、雙指捏合 ---- */
+  dom('zoomIn').addEventListener('click', function(){ E.Audio.click(); zoomBy(1/1.18); });
+  dom('zoomOut').addEventListener('click', function(){ E.Audio.click(); zoomBy(1.18); });
+
+  window.addEventListener('wheel', function(e){
+    if(S.dexOpen) return;
+    e.preventDefault();
+    applyZoom(cam.zoom * Math.exp(clamp(e.deltaY, -240, 240) * 0.0016));
+  }, { passive:false });
+
+  const ptrs = {};
+  let pinch = null;
+  function ptrN(){ return Object.keys(ptrs).length; }
+  function cancelDrags(){
+    if(camDrag){ camDrag.pid = null; camDrag.dx = 0; camDrag.dy = 0; }
+    if(joystick){
+      joystick.pid = null; joystick.active = false; joystick.x = 0; joystick.y = 0;
+      if(joystick.pad) joystick.pad.style.display = 'none';
+      if(joystick.knob) joystick.knob.style.transform = 'translate(0,0)';
+    }
+  }
+  function ptrList(){ return Object.keys(ptrs).map(function(k){ return ptrs[k]; }); }
+  window.addEventListener('pointerdown', function(e){
+    if(e.pointerType === 'mouse') return;
+    ptrs[e.pointerId] = { x:e.clientX, y:e.clientY };
+    if(ptrN() === 2){
+      const a = ptrList(), half = window.innerWidth * 0.5;
+      // 兩指都必須落在非搖桿區（右半），才啟動捏合
+      if(a[0].x > half && a[1].x > half && !S.dexOpen && !S.paused){
+        const d0 = Math.max(1, Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y));
+        cancelDrags();
+        pinch = { d0:d0, z0:cam.zoom };
+      }
+    }
+  }, { passive:true });
+  window.addEventListener('pointermove', function(e){
+    if(!ptrs[e.pointerId]) return;
+    ptrs[e.pointerId].x = e.clientX; ptrs[e.pointerId].y = e.clientY;
+    if(!pinch || ptrN() < 2) return;
+    const a = ptrList();
+    const d = Math.max(1, Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y));
+    // 張開手指 → 拉近（zoom 變小）；收合 → 拉遠
+    applyZoom(pinch.z0 * (pinch.d0 / d), true);
+  }, { passive:true });
+  const ptrEnd = function(e){
+    delete ptrs[e.pointerId];
+    if(pinch && ptrN() < 2){ pinch = null; E.Save.write('camzoom', +cam.zoom.toFixed(3)); }
+  };
+  window.addEventListener('pointerup', ptrEnd);
+  window.addEventListener('pointercancel', ptrEnd);
+
+  dom('dexGrid').addEventListener('click', function(e){
+    const cell = e.target.closest ? e.target.closest('.cell') : null;
+    if(!cell) return;
+    const id = cell.dataset.id;
+    const en = ENTRY_BY_ID[id];
+    if(!en) return;
+    if(!(S.counts[id] > 0)){ toast('尚未捕捉，無法預覽'); return; }
+    E.Audio.beep(880, 0.05, 'square', 0.08);
+    for(let i=0;i<dom('dexGrid').children.length;i++) dom('dexGrid').children[i].classList.remove('on');
+    cell.classList.add('on');
+    setPreview(id);
+  });
+
+  // 點擊幻獸 → 挑戰（拖曳不算）
+  let downX = 0, downY = 0, downT = 0;
+  renderer.domElement.addEventListener('pointerdown', function(e){ downX = e.clientX; downY = e.clientY; downT = performance.now(); });
+  renderer.domElement.addEventListener('pointerup', function(e){
+    if(performance.now() - downT > 320) return;
+    if(Math.hypot(e.clientX-downX, e.clientY-downY) > 12) return;
+    if(S.mode !== 'play' || S.dexOpen || S.paused) return;
+    const ray = new THREE.Raycaster();
+    const v = new THREE.Vector2((e.clientX/window.innerWidth)*2-1, -(e.clientY/window.innerHeight)*2+1);
+    ray.setFromCamera(v, camera);
+    const objs = [];
+    for(let i=0;i<WILD.length;i++) if(WILD[i].active && WILD[i].state === 'idle') objs.push(WILD[i].obj);
+    const hits = ray.intersectObjects(objs, true);
+    if(hits.length){
+      let o = hits[0].object;
+      while(o && !o.__wild) o = o.parent;
+      let w = null;
+      for(let i=0;i<WILD.length;i++) if(WILD[i].obj === o) w = WILD[i];
+      if(w){
+        const d = Math.hypot(w.obj.position.x - player.pos.x, w.obj.position.z - player.pos.z);
+        if(d <= 6){ startBattle(w); }
+        else toast('距離太遠了，再靠近一點（' + d.toFixed(1) + '）');
+      }
+    }
+  });
+}
+
+function togglePause(){
+  if(S.mode === 'title' || S.dexOpen) return;
+  S.paused = !S.paused;
+  dom('pause').classList.toggle('on', S.paused);
+  if(S.paused) writeSave();
+  E.Audio.click();
+}
+
+function wipe(){
+  E.Save.clear(SAVE_KEY);
+  S.counts = {}; S.best = {}; S.level = 1; S.caught = 0; S.hp = 100; S.maxHp = 100;
+  S.battle = null; S.mode = 'play';
+  dom('battle').classList.remove('on');
+  dom('acts').style.display = '';
+  dom('pause').classList.remove('on');
+  S.paused = false;
+  backToTitle();
+  toast('存檔已清除');
+  E.Audio.beep(300, 0.2, 'square', 0.12, 120);
+}
+
+function backToTitle(){
+  S.mode = 'title';
+  S.battle = null;
+  S.net = null;
+  dom('battle').classList.remove('on');
+  dom('acts').style.display = '';
+  dom('title').classList.remove('off');
+  refreshTitle();
+  cam.base = CAM_BASE_TITLE;
+  updateCamera(0, true);
+}
+
+function refreshTitle(){
+  const has = S.caught > 0;
+  dom('btnStart').textContent = has ? '繼續遊戲' : '開始遊戲';
+  let got = 0;
+  ENTRIES.forEach(function(e){ if((S.counts[e.id]||0) > 0) got++; });
+  dom('tProg').textContent = has
+    ? ('進度：已捕捉 ' + S.caught + ' 隻／圖鑑 ' + got + '/12／Lv.' + S.level + '／已解鎖 ' + (unlockLevel() >= 2 ? '全部區域' : (unlockLevel() === 1 ? '幽森' : '草原')))
+    : '走進草原，先捕捉 3 隻幻獸來解鎖幽森。';
+}
+
+function startGame(){
+  dom('title').classList.add('off');
+  S.mode = 'play';
+  S.paused = false;
+  S.hp = Math.max(20, S.hp);
+  if(S.hp <= 0) S.hp = S.maxHp;
+  player.pos.copy(START);
+  player.obj.position.copy(START);
+  player.yaw = Math.PI;
+  cam.yaw = 0; cam.pitch = 0.42;
+  updateCamera(0, true);
+  updateHud();
+  E.Audio.resume();
+  E.Audio.beep(660, 0.1, 'triangle', 0.12, 990);
+}
+
+/* ================= 載入 ================= */
+(async function init(){
+  bindUI();
+  G.ft = E.FloatText();
+  joystick = new E.Joystick(renderer.domElement, { zone:0.5 });
+  camDrag = new E.CameraDrag(renderer.domElement, { zone:0.45 });
+
+  try{
+    GLB = await E.loadAll(MODELS);
+  }catch(err){
+    G.error = '載入失敗：' + (err && err.message);
+    dom('tSub').textContent = '資源載入失敗：' + G.error;
+    return;
+  }
+
+  buildTemplates();
+  buildGround();
+  buildDecor();
+  buildNet();
+
+  // 幻獸配置
+  let idx = 0;
+  ENTRIES.forEach(function(en){
+    for(let k=0;k<MON_PER_ENTRY;k++){ makeWild(en, idx++); }
+  });
+  // 標記 obj 反查
+  WILD.forEach(function(w){ w.obj.__wild = true; });
+
+  loadSave();
+  S.maxHp = 100 + (S.level-1)*5;
+  if(S.hp <= 0 || S.hp > S.maxHp) S.hp = S.maxHp;
+  buildDexGrid();
+  refreshTitle();
+  updateHud();
+  updateCamera(0, true);
+  updateEnv(0.016);
+
+  /* ---------------- 驗收 hooks ---------------- */
+  G.hooks.state = function(){
+    const B = S.battle;
+    let got = 0;
+    ENTRIES.forEach(function(e){ if((S.counts[e.id]||0) > 0) got++; });
+    return {
+      mode:S.mode, paused:S.paused, dexOpen:S.dexOpen,
+      zone:ZONES[S.zoneIdx].name, zoneIdx:S.zoneIdx,
+      hp:Math.round(S.hp), maxHp:S.maxHp, level:S.level,
+      caught:S.caught, caughtTypes:got, unlocked:unlockLevel(),
+      counts:JSON.parse(JSON.stringify(S.counts)),
+      best:JSON.parse(JSON.stringify(S.best)),
+      player:{ x:+player.pos.x.toFixed(2), z:+player.pos.z.toFixed(2) },
+      wild:WILD.filter(function(w){ return w.active && w.state === 'idle'; }).length,
+      near:S.nearMon ? { name:S.nearMon.mon.entry.name, d:+S.nearMon.d.toFixed(2), id:S.nearMon.mon.entry.id } : null,
+      battle:B ? { name:B.mon.entry.name, id:B.mon.entry.id, hp:B.hp, hpMax:B.hpMax,
+                   rate:+(B.hp <= 0 ? 1 : captureRate(B.hp, B.hpMax)).toFixed(3), over:B.over } : null,
+      net:!!S.net,
+      fps:G.fps, elapsed:+S.t.toFixed(1),
+      calls:renderer.info.render.calls, tris:renderer.info.render.triangles,
+      geo:renderer.info.memory.geometries, tex:renderer.info.memory.textures
+    };
+  };
+  G.hooks.start = function(){ if(S.mode === 'title') startGame(); return G.hooks.state(); };
+  G.hooks.restart = function(){
+    S.counts = {}; S.best = {}; S.level = 1; S.caught = 0;
+    S.hp = 100; S.maxHp = 100; S.battle = null; S.net = null; S.paused = false;
+    dom('battle').classList.remove('on'); dom('acts').style.display = '';
+    dom('pause').classList.remove('on');
+    player.pos.copy(START); player.obj.position.copy(START);
+    player.yaw = Math.PI;
+    S.mode = 'play'; S.t = 0;
+    dom('title').classList.add('off');
+    WILD.forEach(function(w){ reviveWild(w); });
+    writeSave(); updateHud();
+    return G.hooks.state();
+  };
+  G.hooks.step = function(dt, n){
+    dt = dt || 0.016;
+    n = n || 1;
+    for(let i=0;i<n;i++){ stepLogic(dt); }
+    return G.hooks.state();
+  };
+  G.hooks.spawn = function(type, x, z){
+    let en = ENTRY_BY_ID[type] || ENTRIES.filter(function(e){ return e.key === type; })[0];
+    if(!en) return { ok:false, why:'unknown type' };
+    const tx = (x == null) ? player.pos.x + 1.8 : x;
+    const tz = (z == null) ? player.pos.z + 0.6 : z;
+    // 找一隻同種、非戰鬥中的個體
+    let w = null;
+    for(let i=0;i<WILD.length;i++){
+      if(WILD[i].entry.id === en.id && WILD[i].state !== 'battle' && WILD[i].state !== 'capturing'){ w = WILD[i]; break; }
+    }
+    if(!w) w = makeWild(en, WILD.length);
+    w.obj.position.set(tx, 0, tz);
+    w.home.set(tx, 0, tz);
+    w.target.set(tx, 0, tz);
+    w.obj.visible = true; w.active = true; w.state = 'idle'; w.timer = 0;
+    w.hp = en.hp; w.hpMax = en.hp; w.obj.scale.setScalar(1);
+    w.facing = angleTo(w.obj.position, player.pos);
+    return { ok:true, id:en.id, name:en.name, x:tx, z:tz, d:+Math.hypot(tx-player.pos.x, tz-player.pos.z).toFixed(2) };
+  };
+  G.hooks.challenge = function(){ return tryChallenge(); };
+  G.hooks.attack = function(){ return attack(); };
+  G.hooks.throwNet = function(){ return throwNet(); };
+  G.hooks.flee = function(){ return flee(); };
+  G.hooks.rest = function(){ return rest(); };
+  G.hooks.defeat = function(){ if(S.mode !== 'battle') return { ok:false, why:'no battle' }; S.hp = 1; return attack(); };
+  G.hooks.openDex = function(){ return openDex(); };
+  G.hooks.closeDex = function(){ closeDex(); return { ok:true }; };
+  G.hooks.selectDex = function(i){ const en = ENTRIES[i]; if(!en) return { ok:false }; setPreview(en.id); return { ok:true, id:en.id, caught:S.counts[en.id]||0 }; };
+  G.hooks.preview = function(){
+    if(!pv) return null;
+    return { has:!!pv.obj, spin:+pv.spin.toFixed(2),
+             pvGeo:pv.R.info.memory.geometries, pvTex:pv.R.info.memory.textures };
+  };
+  G.hooks.cheat = function(key, val){
+    if(key === 'die'){ S.hp = 1; if(S.mode === 'battle') return attack(); defeat(); return { ok:true }; }
+    if(key === 'addcatch'){
+      const n = val || 1;
+      for(let i=0;i<n;i++){
+        const en = ENTRIES[i % ENTRIES.length];
+        S.counts[en.id] = (S.counts[en.id]||0) + 1; S.caught++;
+        if(!S.best[en.id]) S.best[en.id] = { s:70, lv:1 };
+      }
+      S.level = clamp(1 + Math.floor(S.caught/3), 1, 10);
+      S.maxHp = 100 + (S.level-1)*5; S.hp = S.maxHp;
+      writeSave(); updateHud(); refreshDexGrid();
+      return { ok:true, caught:S.caught, unlocked:unlockLevel() };
+    }
+    if(key === 'hp'){ S.hp = clamp(val, 0, S.maxHp); updateHud(); return { ok:true, hp:S.hp }; }
+    if(key === 'level'){ S.level = clamp(val,1,10); S.maxHp = 100+(S.level-1)*5; S.hp = S.maxHp; return { ok:true }; }
+    if(key === 'heal'){ S.hp = S.maxHp; updateHud(); return { ok:true }; }
+    if(key === 'unlockall'){ return G.hooks.cheat('addcatch', 9); }
+    if(key === 'teleport'){ player.pos.set(val.x, 0, val.z); player.obj.position.copy(player.pos); return { ok:true }; }
+    return { ok:false, why:'unknown' };
+  };
+  G.hooks.entries = function(){ return ENTRIES.map(function(e){ return { id:e.id, name:e.name, zone:e.zone, rar:e.rar, hp:e.hp }; }); };
+  G.hooks.zone = function(i){ const z = ZONES[i]; if(!z) return null;
+    player.pos.set(z.cx, 0, z.cz + 6); player.obj.position.copy(player.pos); return { ok:true, zone:z.name }; };
+  G.hooks.zoom = function(v){
+    if(v == null) return cam.zoom;
+    applyZoom(v);
+    if(S.mode === 'battle') updateBattleCam(0, true);
+    else updateCamera(0, true);
+    return cam.zoom;
+  };
+  G.hooks.cam = function(){
+    camera.updateMatrixWorld();
+    const t = camTarget();
+    const p = t.clone().project(camera);
+    let modelNdc = null, modelY = null;
+    if(player.model){
+      const bb = new THREE.Box3().setFromObject(player.model);
+      const c = bb.getCenter(new THREE.Vector3());
+      const q = c.clone().project(camera);
+      modelNdc = { x:+q.x.toFixed(4), y:+q.y.toFixed(4) };
+      modelY = +c.y.toFixed(3);
+    }
+    let monNdc = null;
+    if(S.battle && S.battle.mon && S.battle.mon.obj){
+      const bb2 = new THREE.Box3().setFromObject(S.battle.mon.obj);
+      const c2 = bb2.getCenter(new THREE.Vector3());
+      const q2 = c2.clone().project(camera);
+      monNdc = { x:+q2.x.toFixed(4), y:+q2.y.toFixed(4) };
+    }
+    return {
+      mode:S.mode,
+      dist:+cam.dist.toFixed(3), zoom:+cam.zoom.toFixed(3),
+      base:cam.base,
+      ndc:{ x:+p.x.toFixed(4), y:+p.y.toFixed(4), z:+p.z.toFixed(3) },
+      modelNdc:modelNdc, modelY:modelY, monNdc:monNdc,
+      pos:{ x:+camera.position.x.toFixed(3), y:+camera.position.y.toFixed(3), z:+camera.position.z.toFixed(3) },
+      target:{ x:+t.x.toFixed(3), y:+t.y.toFixed(3), z:+t.z.toFixed(3) }
+    };
+  };
+
+  G.notes.assets = MODELS.map(function(k){ return k + ':' + (G.assets[k] ? G.assets[k].meshes : 0) + '網格'; });
+  G.ready = true;
+
+  E.makeLoop(function(dt){
+    stepLogic(dt);
+    draw();
+  });
+})();
+})();
+</script>
+</body>
+</html>

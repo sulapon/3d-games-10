@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b111a">
+<title>柴犬狂奔 · 3D 無盡跑酷</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b111a;color:#fff;
+  font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#app{position:fixed;inset:0}
+#app canvas{display:block;width:100%;height:100%}
+.hide{display:none!important}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#hudTop{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;
+  padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left))}
+#hudLeft{min-width:0}
+#score{font-size:clamp(22px,6.4vmin,38px);font-weight:900;line-height:1;letter-spacing:.5px;
+  text-shadow:0 3px 10px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
+#dist{font-size:clamp(11px,2.8vmin,15px);color:#ffd76a;font-weight:700;margin-top:5px;
+  text-shadow:0 2px 6px #000;font-variant-numeric:tabular-nums}
+#speedPill{flex:0 0 auto;margin-top:5px;padding:4px 10px;border-radius:999px;
+  background:rgba(20,32,50,.55);border:1px solid rgba(150,220,255,.35);color:#9fe3ff;
+  font-size:clamp(10px,2.6vmin,14px);font-weight:800;white-space:nowrap;backdrop-filter:blur(6px)}
+#hudRight{display:flex;align-items:center;gap:8px;pointer-events:auto}
+#hearts{font-size:clamp(15px,4vmin,22px);letter-spacing:2px;text-shadow:0 2px 6px #000;line-height:1}
+#hearts span{opacity:1;transition:opacity .15s,transform .15s;display:inline-block}
+#hearts span.off{opacity:.22;transform:scale(.82)}
+#pauseBtn{width:clamp(36px,9vmin,46px);height:clamp(36px,9vmin,46px);border-radius:12px;
+  background:rgba(20,32,50,.6);border:1px solid rgba(255,255,255,.28);color:#e8f4ff;
+  font-size:clamp(15px,3.6vmin,19px);display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+#comboBox{position:absolute;left:calc(12px + env(safe-area-inset-left));
+  bottom:calc(14px + env(safe-area-inset-bottom));font-weight:900;color:#ffcf4d;
+  font-size:clamp(14px,3.8vmin,21px);text-shadow:0 2px 10px #000,0 0 3px #000;opacity:0;transition:opacity .18s}
+#comboBox.on{opacity:1}
+
+#ctrl{position:absolute;right:calc(10px + env(safe-area-inset-right));
+  bottom:calc(12px + env(safe-area-inset-bottom));display:grid;pointer-events:auto;
+  grid-template-columns:repeat(3,var(--bs));grid-template-rows:repeat(2,var(--bs));gap:7px;
+  --bs:clamp(44px,11.5vmin,58px)}
+#ctrl button{width:var(--bs);height:var(--bs);border-radius:16px;border:1px solid rgba(255,255,255,.25);
+  background:rgba(18,28,44,.5);color:#dceaff;font-size:calc(var(--bs)*.42);font-weight:800;
+  display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);cursor:pointer}
+#ctrl button:active{background:rgba(120,200,255,.35);transform:scale(.94)}
+#bJump{grid-column:2;grid-row:1}
+#bLeft{grid-column:1;grid-row:2}
+#bSlide{grid-column:2;grid-row:2}
+#bRight{grid-column:3;grid-row:2}
+
+/* 遠近（縮放）按鈕：右側垂直置中，避開上方 HUD 與下方操作鍵 */
+#zoomCtl{position:absolute;right:calc(10px + env(safe-area-inset-right));top:50%;
+  transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:auto;z-index:12}
+#zoomCtl button{width:clamp(44px,11vmin,52px);height:clamp(44px,11vmin,52px);border-radius:15px;
+  border:1px solid rgba(255,255,255,.26);background:rgba(18,28,44,.5);color:#dceaff;
+  font-size:clamp(18px,4.8vmin,24px);font-weight:800;line-height:1;
+  display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);cursor:pointer}
+#zoomCtl button:active{background:rgba(120,200,255,.35);transform:scale(.94)}
+
+#banner{position:absolute;left:50%;top:22%;transform:translate(-50%,0);pointer-events:none;
+  font-size:clamp(20px,6vmin,40px);font-weight:900;color:#ffe27a;
+  text-shadow:0 4px 18px rgba(0,0,0,.9),0 0 24px rgba(255,180,60,.6);opacity:0}
+#banner.go{animation:bn 1.25s ease-out forwards}
+@keyframes bn{0%{opacity:0;transform:translate(-50%,14px) scale(.7)}18%{opacity:1;transform:translate(-50%,0) scale(1.06)}
+ 70%{opacity:1;transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-34px) scale(.98)}}
+
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;transition:opacity .28s;
+  background:radial-gradient(ellipse at center,rgba(255,0,0,0) 42%,rgba(210,20,30,.62) 100%)}
+
+/* ---------- 覆蓋畫面 ---------- */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  padding:14px;background:rgba(6,10,18,.72);backdrop-filter:blur(7px)}
+.card{width:min(94vw,460px);max-height:92vh;overflow:auto;text-align:center;
+  padding:clamp(16px,4vmin,30px) clamp(14px,4vmin,28px);border-radius:22px;
+  background:linear-gradient(170deg,rgba(30,44,68,.95),rgba(12,18,30,.97));
+  border:1px solid rgba(140,200,255,.22);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.logo{font-size:clamp(30px,9vmin,52px);font-weight:900;letter-spacing:3px;line-height:1.1;
+  background:linear-gradient(180deg,#fff2c2,#ffb74a 60%,#ff8a3d);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 14px rgba(255,150,40,.35))}
+.logo2{font-size:clamp(24px,7vmin,38px);font-weight:900;color:#ffd76a;letter-spacing:2px}
+.sub{margin-top:8px;color:#9fb6d0;font-size:clamp(12px,3vmin,15px);line-height:1.5}
+.best{margin:14px auto 4px;display:inline-block;padding:7px 18px;border-radius:999px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  color:#cfe6ff;font-size:clamp(12px,3vmin,15px)}
+.best b{color:#ffd76a;font-size:1.25em;margin-left:4px}
+button.big{margin-top:16px;width:100%;padding:clamp(12px,3.4vmin,17px);border:0;border-radius:16px;
+  background:linear-gradient(180deg,#ffc247,#ff8b2e);color:#3a1c00;
+  font-size:clamp(17px,4.6vmin,22px);font-weight:900;letter-spacing:2px;cursor:pointer;
+  box-shadow:0 8px 22px rgba(255,140,40,.4);font-family:inherit}
+button.big:active{transform:translateY(2px);box-shadow:0 4px 12px rgba(255,140,40,.35)}
+button.ghost{margin-top:9px;width:100%;padding:clamp(10px,3vmin,14px);border-radius:14px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);color:#dbe9ff;
+  font-size:clamp(13px,3.4vmin,16px);font-weight:700;cursor:pointer;font-family:inherit}
+.keys{margin-top:14px;color:#8fa6c0;font-size:clamp(10px,2.7vmin,13px);line-height:1.75}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0 4px}
+.stat{padding:10px 6px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.stat .k{font-size:clamp(10px,2.6vmin,12px);color:#8fa6c0}
+.stat .v{font-size:clamp(17px,4.8vmin,24px);font-weight:900;color:#fff;margin-top:3px;font-variant-numeric:tabular-nums}
+.stat .v.gold{color:#ffd76a}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud" class="hide">
+  <div id="hudTop">
+    <div id="hudLeft">
+      <div id="score">0</div>
+      <div id="dist">0 m</div>
+    </div>
+    <div id="speedPill">速度 Lv.1</div>
+    <div id="hudRight">
+      <div id="hearts"><span>❤</span><span>❤</span><span>❤</span></div>
+      <button id="pauseBtn" aria-label="暫停">❚❚</button>
+    </div>
+  </div>
+  <div id="comboBox">連擊 ×1</div>
+  <div id="banner"></div>
+  <div id="zoomCtl">
+    <button id="bZoomIn" aria-label="拉近">＋</button>
+    <button id="bZoomOut" aria-label="拉遠">－</button>
+  </div>
+  <div id="ctrl">
+    <button id="bJump">▲</button>
+    <button id="bLeft">◀</button>
+    <button id="bSlide">▼</button>
+    <button id="bRight">▶</button>
+  </div>
+</div>
+<div id="vignette"></div>
+
+<div id="title" class="overlay">
+  <div class="card">
+    <div class="logo">柴犬狂奔</div>
+    <div class="sub">三線道無盡跑酷 —— 跳過蜘蛛、滑過橫桿、收集可樂衝高分</div>
+    <div class="best">最高分<b id="bestScore">0</b></div>
+    <button class="big" id="btnStart">開始奔跑</button>
+    <div class="keys">
+      鍵盤：← → 換線　↑／空白 跳躍　↓ 滑行　P 暫停<br>
+      手機：左右滑動換線 · 上滑跳躍 · 下滑滑行
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hide">
+  <div class="card">
+    <div class="logo2">暫停中</div>
+    <div class="sub">喘口氣，柴犬在等你</div>
+    <button class="big" id="btnResume">繼續奔跑</button>
+    <button class="ghost" id="btnQuit">回到標題</button>
+  </div>
+</div>
+
+<div id="over" class="overlay hide">
+  <div class="card">
+    <div class="logo2">奔跑結束</div>
+    <div class="stats">
+      <div class="stat"><div class="k">本次分數</div><div class="v gold" id="oScore">0</div></div>
+      <div class="stat"><div class="k">最高分</div><div class="v" id="oBest">0</div></div>
+      <div class="stat"><div class="k">跑了多遠</div><div class="v" id="oDist">0 m</div></div>
+      <div class="stat"><div class="k">最高連擊</div><div class="v" id="oCombo">×1</div></div>
+      <div class="stat"><div class="k">可樂</div><div class="v" id="oCola">0</div></div>
+      <div class="stat"><div class="k">速度等級</div><div class="v" id="oLv">1</div></div>
+    </div>
+    <button class="big" id="btnAgain">再跑一次</button>
+    <button class="ghost" id="btnHome">回到標題</button>
+  </div>
+</div>
+
+<!--LIB:three-->
+<!--LIB:gltf-->
+<!--LIB:skel-->
+<!--LIB:engine-->
+<!--ASSETS-->
+<script>
+(function(){
+'use strict';
+const E = window.ENGINE, G = window.__G;
+const LANES = [-2.2, 0, 2.2];
+const CFG = { grav:-28, jumpV:9.6, baseSpeed:8, maxSpeed:22, slideTime:0.62, playerHalf:0.5 };
+
+/* ---------------- 場景 ---------------- */
+const r = E.createScene({ bg:0x0e1622, fov:58, shadow:true, fog:{ color:0x0e1622, near:42, far:96 } });
+E.hemiLight(r.scene, 0xa9c8ff, 0x2a2418, 0.95);
+const sun = E.sunLight(r.scene, { intensity:1.2, x:12, y:20, z:8, map:1024, extent:20 });
+sun.shadow.camera.far = 70;
+
+/* ---------------- 地面（程式化貼圖） ---------------- */
+function makeGroundTexture(){
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#1b222c'; x.fillRect(0,0,256,256);
+  // 橫向速度條紋
+  for (let i=0;i<256;i+=32){
+    x.fillStyle = (i/32)%2 ? 'rgba(255,255,255,.022)' : 'rgba(0,0,0,.10)';
+    x.fillRect(0,i,256,32);
+  }
+  // 車道分隔線（u = 0.347 / 0.653）
+  x.strokeStyle = 'rgba(180,215,255,.30)'; x.lineWidth = 5; x.setLineDash([26,26]);
+  [89,167].forEach(u=>{ x.beginPath(); x.moveTo(u,0); x.lineTo(u,256); x.stroke(); });
+  x.setLineDash([]);
+  // 邊線
+  x.strokeStyle = 'rgba(255,205,90,.55)'; x.lineWidth = 8;
+  x.beginPath(); x.moveTo(5,0); x.lineTo(5,256); x.stroke();
+  x.beginPath(); x.moveTo(251,0); x.lineTo(251,256); x.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 26); t.anisotropy = 4;
+  return t;
+}
+const groundTex = makeGroundTexture();
+const groundMat = new THREE.MeshStandardMaterial({ map:groundTex, roughness:0.94, metalness:0.02 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 210), groundMat);
+ground.rotation.x = -Math.PI/2; ground.position.set(0,0,-80); ground.receiveShadow = true;
+r.scene.add(ground);
+
+const sideMat = new THREE.MeshStandardMaterial({ color:0x121a24, roughness:1 });
+const side = new THREE.Mesh(new THREE.PlaneGeometry(90, 210), sideMat);
+side.rotation.x = -Math.PI/2; side.position.set(0,-0.04,-80);
+r.scene.add(side);
+
+/* ---------------- 環境柱（回收） ---------------- */
+const pylonGeo = new THREE.BoxGeometry(0.55, 2.6, 0.55);
+const pylonMatA = new THREE.MeshStandardMaterial({ color:0x2b3d56, roughness:0.8 });
+const pylonMatB = new THREE.MeshStandardMaterial({ color:0x3d4a2e, roughness:0.9 });
+const pylons = [];
+for (let i=0;i<26;i++){
+  const m = new THREE.Mesh(pylonGeo, i%3===0 ? pylonMatB : pylonMatA);
+  m.castShadow = false; m.receiveShadow = false;
+  m.position.set(i%2 ? 4.6 : -4.6, 1.3, -((i>>1)*9) + 6);
+  r.scene.add(m); pylons.push(m);
+}
+
+/* ---------------- 粒子系統（固定緩衝，不新增幾何） ---------------- */
+const PN = 220;
+const pPos = new Float32Array(PN*3);
+const pCol = new Float32Array(PN*3);
+const pVel = new Float32Array(PN*3);
+const pLife = new Float32Array(PN);
+for (let i=0;i<PN;i++){ pPos[i*3+1] = -999; }
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol,3));
+const pMat = new THREE.PointsMaterial({ size:0.2, vertexColors:true, transparent:true,
+  opacity:0.95, depthWrite:false, sizeAttenuation:true });
+const pPoints = new THREE.Points(pGeo, pMat);
+pPoints.frustumCulled = false;
+r.scene.add(pPoints);
+let pNext = 0;
+const _c = new THREE.Color();
+function emit(x,y,z,color,n,spread,up){
+  _c.set(color);
+  for (let k=0;k<n;k++){
+    const i = pNext; pNext = (pNext+1)%PN;
+    pPos[i*3] = x + (Math.random()-0.5)*0.35;
+    pPos[i*3+1] = y + Math.random()*0.25;
+    pPos[i*3+2] = z + (Math.random()-0.5)*0.35;
+    const a = Math.random()*Math.PI*2, sp = spread*(0.4+Math.random());
+    pVel[i*3] = Math.cos(a)*sp;
+    pVel[i*3+1] = (up||2)*(0.5+Math.random());
+    pVel[i*3+2] = Math.sin(a)*sp;
+    pCol[i*3] = _c.r; pCol[i*3+1] = _c.g; pCol[i*3+2] = _c.b;
+    pLife[i] = 0.45 + Math.random()*0.35;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.color.needsUpdate = true;
+}
+function updateParticles(dt){
+  let dirty = false;
+  for (let i=0;i<PN;i++){
+    if (pLife[i] <= 0) continue;
+    pLife[i] -= dt;
+    if (pLife[i] <= 0){ pPos[i*3+1] = -999; dirty = true; continue; }
+    pVel[i*3+1] -= 11*dt;
+    pPos[i*3] += pVel[i*3]*dt;
+    pPos[i*3+1] += pVel[i*3+1]*dt;
+    pPos[i*3+2] += pVel[i*3+2]*dt;
+    if (pPos[i*3+1] < 0){ pPos[i*3+1] = 0; pVel[i*3+1] *= -0.28; }
+    const f = Math.min(1, pLife[i]*2.2);
+    pCol[i*3] *= 0.985; pCol[i*3+1] *= 0.985; pCol[i*3+2] *= 0.985;
+    if (f < 0.4){ pCol[i*3]*=0.94; pCol[i*3+1]*=0.94; pCol[i*3+2]*=0.94; }
+    dirty = true;
+  }
+  if (dirty){
+    pGeo.attributes.position.needsUpdate = true;
+    pGeo.attributes.color.needsUpdate = true;
+  }
+}
+
+/* ---------------- 遊戲狀態 ---------------- */
+const S = {
+  mode:'menu', hp:3, distance:0, cola:0, coinScore:0, combo:0, bestCombo:0, mult:1,
+  level:1, elapsed:0, invuln:0, slide:0, y:0, vy:0, lane:1, x:0, tilt:0,
+  hitstop:0, shake:0, speed:CFG.baseSpeed, nextSpawn:18, runTime:0, dead:false
+};
+const BEST = E.Save.read('shiba_best', { score:0, dist:0, combo:0 });
+
+function scoreNow(){
+  return Math.floor(S.distance * S.mult) + S.cola*50 + S.coinScore;
+}
+
+/* ---------------- 模型載入 ---------------- */
+let MODELS = {}, shibaModel = null, shibaMixer = null, aIdle = null, aRun = null;
+let ready = false;
+
+const pools = {};
+const obstacles = [];   // {key,o,z,lane,halfW,yMin,yMax}
+const pickups = [];     // {kind,o,z,lane,y,taken}
+
+function makePool(key, maker, n){
+  const all = [];
+  for (let i=0;i<n;i++){ const o = maker(); o.g.visible = false; r.scene.add(o.g); all.push(o); }
+  pools[key] = { all:all, free:all.slice() };
+}
+function acquire(key){
+  const p = pools[key];
+  if (!p || !p.free.length) return null;
+  const o = p.free.pop();
+  o.g.visible = true;
+  return o;
+}
+function release(key, o){
+  o.g.visible = false;
+  pools[key].free.push(o);
+}
+
+function buildObstacle(){
+  const g = MODELS;
+  const box = (h, hw, ymax) => {
+    const wrap = new THREE.Group();
+    const m = E.cloneModel(g.vault); E.normalize(m, h);
+    m.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    wrap.add(m);
+    return { g:wrap, halfW:hw, yMin:0, yMax:ymax };
+  };
+  const golem = () => {
+    const wrap = new THREE.Group();
+    const m = E.cloneModel(g.golem); E.normalize(m, 2.0);
+    m.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    wrap.add(m);
+    return { g:wrap, halfW:0.62, yMin:0, yMax:2.0 };
+  };
+  const spider = () => {
+    const wrap = new THREE.Group();
+    const m = E.cloneModel(g.spiderling); E.normalize(m, 0.6);
+    m.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    wrap.add(m);
+    return { g:wrap, halfW:0.55, yMin:0, yMax:0.6 };
+  };
+
+  makePool('vault_box', () => box(1.7, 0.65, 1.7), 12);
+  makePool('vault_row', () => { const o = box(1.7, 3.6, 0.72); o.g.scale.set(2.8, 0.42, 1); return o; }, 6);
+  makePool('vault_hang', () => {
+    const wrap = new THREE.Group(), inner = new THREE.Group();
+    wrap.add(inner);
+    const m = E.cloneModel(g.vault); E.normalize(m, 1.7);
+    m.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    inner.add(m);
+    inner.rotation.z = Math.PI/2;
+    inner.scale.set(1, 2.0, 1);
+    wrap.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(wrap);
+    inner.position.x -= (bb.min.x + bb.max.x)/2;
+    inner.position.y += 1.1 - bb.min.y;
+    return { g:wrap, halfW:1.75, yMin:1.1, yMax:2.4 };
+  }, 4);
+  makePool('golem_box', golem, 6);
+  makePool('spider_box', spider, 10);
+}
+
+const coinGeo = new THREE.TorusGeometry(0.28, 0.085, 8, 16);
+const coinMat = new THREE.MeshStandardMaterial({ color:0xffc94a, metalness:0.55, roughness:0.35, emissive:0x3a2400 });
+
+function buildPickups(){
+  makePool('cola', () => {
+    const wrap = new THREE.Group();
+    const m = E.cloneModel(MODELS.cola); E.normalize(m, 0.9);
+    m.traverse(o=>{ if(o.isMesh){ o.castShadow = true; } });
+    wrap.add(m);
+    return { g:wrap, halfW:0.5, yMin:0, yMax:1.2 };
+  }, 22);
+  makePool('coin', () => {
+    const wrap = new THREE.Group();
+    const m = new THREE.Mesh(coinGeo, coinMat);
+    wrap.add(m);
+    return { g:wrap, halfW:0.5, yMin:0, yMax:1.2 };
+  }, 30);
+}
+
+/* ---------------- 生成 ---------------- */
+function spawnObstacle(key, lane, z){
+  const o = acquire(key);
+  if (!o) return null;
+  const g = o.g;
+  g.position.set(lane == null ? 0 : LANES[lane], 0, z);
+  g.rotation.set(0, (Math.random()-0.5)*0.12, 0);
+  const item = { key:key, o:o, z:z, lane:lane, halfW:o.halfW, yMin:o.yMin, yMax:o.yMax, hit:false };
+  obstacles.push(item);
+  return item;
+}
+function spawnPickup(kind, lane, z, y){
+  const o = acquire(kind);
+  if (!o) return null;
+  const g = o.g;
+  g.position.set(LANES[lane], y == null ? 0.75 : y, z);
+  g.rotation.set(0,0,0);
+  const item = { kind:kind, o:o, z:z, lane:lane, y:g.position.y, taken:false, spin:Math.random()*6 };
+  pickups.push(item);
+  return item;
+}
+
+function pattern(){
+  const lv = S.level;
+  const rnd = Math.random();
+  const z = -72;
+  if (lv <= 1){
+    if (rnd < 0.72){
+      const lane = (Math.random()*3)|0;
+      const t = Math.random();
+      spawnObstacle(t < 0.5 ? 'vault_box' : (t < 0.78 ? 'spider_box' : 'golem_box'), lane, z);
+      spawnColaLine(freeLaneExcept([lane]), z - 7);
+    } else if (rnd < 0.88){
+      spawnObstacle('spider_box', (Math.random()*3)|0, z);
+      spawnObstacle('spider_box', (Math.random()*3)|0, z - 6);
+      spawnColaLine((Math.random()*3)|0, z - 12);
+    } else {
+      spawnObstacle('vault_row', null, z);
+      spawnColaLine((Math.random()*3)|0, z - 8, 2);
+    }
+    return;
+  }
+  if (rnd < 0.26){
+    // 單一障礙
+    const lane = (Math.random()*3)|0;
+    const t = Math.random();
+    spawnObstacle(t < 0.45 ? 'vault_box' : (t < 0.72 ? 'golem_box' : 'spider_box'), lane, z);
+    spawnColaLine(freeLaneExcept([lane]), z - 7);
+  } else if (rnd < 0.50){
+    // 左右夾擊，留一線
+    const free = (Math.random()*3)|0;
+    const blocked = [0,1,2].filter(l=>l!==free);
+    blocked.forEach((l,i)=>{ spawnObstacle(i ? 'golem_box' : 'vault_box', l, z); });
+    spawnColaLine(free, z - 6, 3);
+  } else if (rnd < 0.66){
+    // 整排矮箱 → 跳
+    spawnObstacle('vault_row', null, z);
+    spawnColaLine((Math.random()*3)|0, z - 8, 2);
+  } else if (rnd < 0.80){
+    // 高吊橫桿 → 滑
+    spawnObstacle('vault_hang', null, z);
+    spawnColaLine((Math.random()*3)|0, z - 8, 2);
+  } else if (rnd < 0.92){
+    // 蜘蛛群 → 跳 or 繞
+    const a = (Math.random()*3)|0;
+    spawnObstacle('spider_box', a, z);
+    spawnObstacle('spider_box', (a+1+((Math.random()*2)|0))%3, z - 5);
+    spawnColaLine(freeLaneExcept([a]), z - 11);
+  } else {
+    // 箱 + 蜘蛛，留一線
+    const free = (Math.random()*3)|0;
+    const blocked = [0,1,2].filter(l=>l!==free);
+    spawnObstacle('vault_box', blocked[0], z);
+    spawnObstacle('spider_box', blocked[1], z - 4);
+    spawnColaLine(free, z - 9, 3);
+  }
+}
+function freeLaneExcept(used){
+  const free = [0,1,2].filter(l=>used.indexOf(l)<0);
+  return free.length ? free[(Math.random()*free.length)|0] : ((Math.random()*3)|0);
+}
+function spawnColaLine(lane, z, n){
+  n = n || 3;
+  for (let i=0;i<n;i++){
+    if (Math.random() < 0.28) spawnPickup('coin', lane, z - i*2.6, 0.95);
+    else spawnPickup('cola', lane, z - i*2.6, 0.8);
+  }
+}
+function spawnCoins(lane, z, n){
+  for (let i=0;i<n;i++) spawnPickup('coin', lane, z - i*2.2, 0.95);
+}
+
+/* ---------------- 重置 ---------------- */
+function clearWorld(){
+  for (let i=obstacles.length-1;i>=0;i--){ release(obstacles[i].key, obstacles[i].o); }
+  obstacles.length = 0;
+  for (let i=pickups.length-1;i>=0;i--){ release(pickups[i].kind, pickups[i].o); }
+  pickups.length = 0;
+  for (let i=0;i<PN;i++){ pLife[i]=0; pPos[i*3+1]=-999; }
+  pGeo.attributes.position.needsUpdate = true;
+}
+
+function resetState(){
+  clearWorld();
+  S.hp = 3; S.distance = 0; S.cola = 0; S.coinScore = 0; S.combo = 0; S.bestCombo = 0;
+  S.mult = 1; S.level = 1; S.elapsed = 0; S.invuln = 0; S.slide = 0; S.y = 0; S.vy = 0;
+  S.lane = 1; S.x = 0; S.tilt = 0; S.hitstop = 0; S.shake = 0; S.speed = CFG.baseSpeed;
+  S.nextSpawn = 20; S.runTime = 0; S.dead = false;
+  shibaModel.position.set(0,0,0);
+  shibaModel.rotation.y = Math.PI;
+  shibaModel.scale.set(1,1,1);
+  updateHearts();
+}
+
+/* ---------------- 輸入 ---------------- */
+const input = { left:false, right:false, jump:false, slide:false };
+function doLeft(){
+  if (S.mode !== 'play') return;
+  if (S.lane > 0){ S.lane--; E.Audio.click(); }
+}
+function doRight(){
+  if (S.mode !== 'play') return;
+  if (S.lane < 2){ S.lane++; E.Audio.click(); }
+}
+function doJump(){
+  if (S.mode !== 'play') return;
+  if (S.y <= 0.001){
+    S.vy = CFG.jumpV; S.y = 0.001;
+    E.Audio.jump();
+    emit(S.x, 0.1, 0, 0xcfc0a0, 8, 2.0, 1.4);
+  }
+}
+function doSlide(){
+  if (S.mode !== 'play') return;
+  if (S.y > 0.02){ S.vy = Math.min(S.vy, -14); return; }
+  S.slide = CFG.slideTime;
+  E.Audio.beep(240, 0.1, 'sine', 0.1, 140);
+  emit(S.x, 0.1, 0.2, 0xbdb0a0, 10, 2.6, 0.6);
+}
+
+window.addEventListener('keydown', (e)=>{
+  const k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA'){ e.preventDefault(); doLeft(); }
+  else if (k === 'ArrowRight' || k === 'KeyD'){ e.preventDefault(); doRight(); }
+  else if (k === 'ArrowUp' || k === 'KeyW' || k === 'Space'){ e.preventDefault(); doJump(); }
+  else if (k === 'ArrowDown' || k === 'KeyS'){ e.preventDefault(); doSlide(); }
+  else if (k === 'Escape' || k === 'KeyP'){ e.preventDefault(); togglePause(); }
+  else if (k === 'KeyR'){ if (S.mode === 'over') startGame(); }
+  E.Audio.resume();
+}, { passive:false });
+
+/* 觸控滑動 + 雙指捏合縮放 */
+let tStart = null;
+const cvs = r.renderer.domElement;
+const ptrs = new Map();
+let pinchD = 0;
+
+function ptrPair(){
+  const it = ptrs.values();
+  const a = it.next().value, b = it.next().value;
+  return (a && b) ? [a, b] : null;
+}
+
+cvs.addEventListener('pointerdown', (e)=>{
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (ptrs.size === 2){
+    const p = ptrPair();
+    pinchD = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    tStart = null;                     // 兩指手勢不判定為滑動
+    return;
+  }
+  if (S.mode !== 'play') return;
+  tStart = { x:e.clientX, y:e.clientY, id:e.pointerId };
+  E.Audio.resume();
+});
+cvs.addEventListener('pointermove', (e)=>{
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (ptrs.size >= 2 && pinchD > 0){
+    const p = ptrPair();
+    if (!p) return;
+    const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    if (d > 24){
+      setZoom(CAM.zoom * (pinchD / d));   // 張開手指 → 拉近
+      pinchD = d;
+    }
+  }
+});
+cvs.addEventListener('pointerup', (e)=>{
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinchD = 0;
+  if (!tStart || e.pointerId !== tStart.id) return;
+  const dx = e.clientX - tStart.x, dy = e.clientY - tStart.y;
+  tStart = null;
+  if (Math.abs(dx) < 26 && Math.abs(dy) < 26){ doJump(); return; }
+  if (Math.abs(dx) > Math.abs(dy)){ dx < 0 ? doLeft() : doRight(); }
+  else { dy < 0 ? doJump() : doSlide(); }
+});
+cvs.addEventListener('pointercancel', (e)=>{ ptrs.delete(e.pointerId); if (ptrs.size < 2) pinchD = 0; tStart = null; });
+
+/* 滾輪縮放 */
+cvs.addEventListener('wheel', (e)=>{
+  e.preventDefault();
+  const step = e.deltaY > 0 ? 1.12 : (e.deltaY < 0 ? 1/1.12 : 1);
+  setZoom(CAM.zoom * step);
+}, { passive:false });
+
+function bindBtn(id, fn){
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', (e)=>{ e.preventDefault(); e.stopPropagation(); fn(); });
+}
+bindBtn('bJump', doJump);
+bindBtn('bSlide', doSlide);
+bindBtn('bLeft', doLeft);
+bindBtn('bRight', doRight);
+bindBtn('bZoomIn', ()=>{ setZoom(CAM.zoom / 1.12); });
+bindBtn('bZoomOut', ()=>{ setZoom(CAM.zoom * 1.12); });
+document.getElementById('pauseBtn').addEventListener('click', (e)=>{ e.stopPropagation(); togglePause(); });
+
+/* ---------------- 遊戲流程 ---------------- */
+const el = (id)=>document.getElementById(id);
+
+function updateHearts(){
+  const spans = el('hearts').children;
+  for (let i=0;i<spans.length;i++) spans[i].classList.toggle('off', i >= S.hp);
+}
+function banner(text){
+  const b = el('banner');
+  b.textContent = text;
+  b.classList.remove('go');
+  void b.offsetWidth;
+  b.classList.add('go');
+}
+function setMode(m){
+  S.mode = m;
+  el('title').classList.toggle('hide', m !== 'menu');
+  el('pause').classList.toggle('hide', m !== 'paused');
+  el('over').classList.toggle('hide', m !== 'over');
+  el('hud').classList.toggle('hide', m === 'menu');
+  if (m === 'play'){
+    el('hud').classList.remove('hide');
+    el('comboBox').classList.remove('on');
+  }
+}
+
+function startGame(){
+  E.Audio.resume();
+  resetState();
+  setMode('play');
+  S.nextSpawn = 22;
+  // 開場先給一段可收集的直線
+  spawnCoins(1, -24, 3);
+  spawnColaLine(0, -34, 3);
+  setWeights(0, 1);
+  el('vignette').style.opacity = 0;
+  lastHud = -1;
+  E.Audio.levelup();
+}
+function restart(){ startGame(); }
+function togglePause(){
+  if (S.mode === 'play'){ setMode('paused'); }
+  else if (S.mode === 'paused'){ setMode('play'); }
+}
+function endGame(){
+  S.mode = 'over'; S.dead = true;
+  const sc = scoreNow();
+  if (sc > (BEST.score||0)) BEST.score = sc;
+  if (S.distance > (BEST.dist||0)) BEST.dist = S.distance;
+  if (S.bestCombo > (BEST.combo||0)) BEST.combo = S.bestCombo;
+  E.Save.write('shiba_best', BEST);
+  el('bestScore').textContent = Math.floor(BEST.score);
+  el('oScore').textContent = sc;
+  el('oBest').textContent = Math.floor(BEST.score);
+  el('oDist').textContent = Math.floor(S.distance) + ' m';
+  el('oCombo').textContent = '×' + S.bestCombo;
+  el('oCola').textContent = S.cola;
+  el('oLv').textContent = S.level;
+  setMode('over');
+  E.Audio.lose();
+}
+function goHome(){
+  setMode('menu');
+  resetState();
+  setWeights(1, 0);
+  el('bestScore').textContent = Math.floor(BEST.score||0);
+}
+
+el('btnStart').addEventListener('click', ()=>{ E.Audio.resume(); E.Audio.click(); startGame(); });
+el('btnAgain').addEventListener('click', ()=>{ E.Audio.click(); restart(); });
+el('btnHome').addEventListener('click', ()=>{ E.Audio.click(); goHome(); });
+el('btnResume').addEventListener('click', ()=>{ E.Audio.click(); togglePause(); });
+el('btnQuit').addEventListener('click', ()=>{ E.Audio.click(); goHome(); });
+
+function setWeights(idleW, runW){
+  if (!aIdle || !aRun) return;
+  aIdle.setEffectiveWeight(idleW);
+  aRun.setEffectiveWeight(runW);
+}
+
+/* ---------------- 碰撞 ---------------- */
+function playerBox(){
+  const h = S.slide > 0 ? 0.8 : 1.5;
+  return { x:S.x, y0:S.y, y1:S.y + h, halfW:CFG.playerHalf };
+}
+function checkCollisions(){
+  const p = playerBox();
+  for (let i=obstacles.length-1;i>=0;i--){
+    const o = obstacles[i];
+    if (o.hit) continue;
+    if (Math.abs(o.z) > 0.95) continue;
+    const dx = Math.abs(p.x - o.o.g.position.x);
+    if (dx > o.halfW + p.halfW) continue;
+    if (p.y1 <= o.yMin + 0.05 || p.y0 >= o.yMax - 0.05) continue;
+    o.hit = true;
+    hitPlayer(o);
+  }
+}
+function hitPlayer(o){
+  if (S.invuln > 0 || S.mode !== 'play') return;
+  S.hp--;
+  S.combo = 0; S.mult = 1;
+  S.invuln = 1.2;
+  S.hitstop = 0.07;
+  S.shake = 0.55;
+  emit(o.o.g.position.x, 0.9, 0, 0xff5a3c, 22, 4.2, 3.0);
+  E.Audio.hit();
+  el('vignette').style.opacity = 0.9;
+  setTimeout(()=>{ el('vignette').style.opacity = 0; }, 220);
+  updateHearts();
+  if (S.hp <= 0) endGame();
+}
+
+function collect(item){
+  item.taken = true;
+  S.combo++;
+  if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+  S.mult = Math.min(5, 1 + Math.floor(S.combo/4));
+  if (item.kind === 'cola'){
+    S.cola++;
+    E.Audio.coin();
+    emit(item.o.g.position.x, 1.0, item.z, 0x55d0ff, 8, 2.2, 2.2);
+  } else {
+    S.coinScore += 15;
+    E.Audio.beep(1180, 0.06, 'square', 0.1);
+    emit(item.o.g.position.x, 1.0, item.z, 0xffcf4d, 7, 2.0, 2.0);
+  }
+}
+
+/* ---------------- 每幀邏輯 ---------------- */
+function tick(dt){
+  if (S.mode !== 'play') return;
+  if (S.hitstop > 0){ S.hitstop -= dt; return; }
+
+  S.elapsed += dt;
+  S.runTime += dt;
+
+  // 速度 / 等級
+  const lvl = 1 + Math.floor(S.distance / 400);
+  const newSpeed = Math.min(CFG.maxSpeed, CFG.baseSpeed + (lvl-1)*1.5);
+  if (lvl > S.level){
+    S.level = lvl;
+    if (newSpeed > S.speed + 0.01){
+      banner('加速！ Lv.' + lvl);
+      E.Audio.levelup();
+    }
+  }
+  S.speed = newSpeed;
+  S.distance += S.speed * dt;
+
+  // 換線
+  const targetX = LANES[S.lane];
+  S.x += (targetX - S.x) * Math.min(1, dt*11);
+  S.tilt = (targetX - S.x) * 0.42;
+
+  // 跳躍
+  if (S.y > 0 || S.vy > 0){
+    S.vy += CFG.grav * dt;
+    S.y += S.vy * dt;
+    if (S.y <= 0){
+      S.y = 0; S.vy = 0;
+      emit(S.x, 0.08, 0, 0xd8cbb4, 10, 2.4, 1.2);
+      E.Audio.beep(150, 0.06, 'sine', 0.07);
+    }
+  }
+  if (S.slide > 0){
+    S.slide -= dt;
+    if (S.slide <= 0){ S.slide = 0; emit(S.x, 0.3, 0.3, 0xbdb0a0, 6, 1.6, 0.8); }
+  }
+  if (S.invuln > 0) S.invuln -= dt;
+
+  // 生成
+  if (S.distance > S.nextSpawn){
+    pattern();
+    const gap = 12 + S.speed*0.5;
+    S.nextSpawn = S.distance + gap;
+  }
+
+  // 障礙移動
+  for (let i=obstacles.length-1;i>=0;i--){
+    const o = obstacles[i];
+    o.z += S.speed * dt;
+    o.o.g.position.z = o.z;
+    if (o.z > 14){
+      release(o.key, o.o);
+      obstacles.splice(i,1);
+    }
+  }
+  // 收集物移動
+  for (let i=pickups.length-1;i>=0;i--){
+    const it = pickups[i];
+    it.z += S.speed * dt;
+    it.spin += dt*3;
+    const g = it.o.g;
+    g.position.z = it.z;
+    g.rotation.y = it.spin;
+    if (it.kind === 'cola') g.position.y = it.y + Math.sin(it.spin*0.9)*0.12;
+    if (!it.taken && Math.abs(it.z) < 0.95 && Math.abs(g.position.x - S.x) < 1.05 && S.y < 1.9){
+      collect(it);
+    }
+    if (it.z > 4){
+      if (!it.taken && it.kind === 'cola' && S.combo > 0){
+        S.combo = 0; S.mult = 1;
+      }
+      release(it.kind, it.o);
+      pickups.splice(i,1);
+    }
+  }
+
+  checkCollisions();
+
+  // 角色姿態
+  shibaModel.position.set(S.x, S.y, 0);
+  shibaModel.rotation.z = -S.tilt * 0.6;
+  shibaModel.rotation.x = (S.y > 0 ? -0.12 : 0) + (S.slide > 0 ? -0.55 : 0);
+  const sy = S.slide > 0 ? 0.55 : 1;
+  shibaModel.scale.y += (sy - shibaModel.scale.y) * Math.min(1, dt*18);
+  shibaModel.visible = S.invuln > 0 ? (Math.floor(S.elapsed*14)%2 === 0) : true;
+
+  // 地面貼圖捲動
+  groundTex.offset.y = -((S.distance/8.0) % 1);
+  // 環境柱回收
+  for (let i=0;i<pylons.length;i++){
+    const m = pylons[i];
+    m.position.z += S.speed*dt;
+    if (m.position.z > 14){
+      m.position.z -= 26*9/2 + 4;
+      m.position.x = (Math.random()<0.5 ? 1 : -1) * (4.2 + Math.random()*1.2);
+    }
+  }
+
+  // 音效步伐
+  if (S.y <= 0 && S.slide <= 0){
+    S.footT = (S.footT||0) + dt;
+    if (S.footT > 0.28){ S.footT = 0; E.Audio.beep(70, 0.045, 'sine', 0.05); }
+  }
+
+  if (S.shake > 0) S.shake = Math.max(0, S.shake - dt*2.2);
+}
+
+/* ---------------- 相機（角色固定正中 + 縮放） ---------------- */
+const CHAR_H = 1.5;                       // E.normalize(shibaModel, 1.5)
+const TARGET_H = CHAR_H * 0.55;           // 注視高度 ≈ 0.825
+const CAM = {
+  base: 5.6,          // 基準距離（zoom=1）
+  elev: 0.38,         // 仰角（弧度）
+  fov: 58,
+  minZoom: 0.55,
+  maxZoom: 2.4,
+  zoom: 1,
+  dist: 5.6
+};
+CAM.zoom = Math.max(CAM.minZoom, Math.min(CAM.maxZoom, +(E.Save.read('shiba_zoom', 1) || 1)));
+CAM.dist = CAM.base * CAM.zoom;
+
+const camTarget = new THREE.Vector3(0, TARGET_H, 0);
+const camPos = new THREE.Vector3(0, TARGET_H + Math.sin(CAM.elev) * CAM.dist, Math.cos(CAM.elev) * CAM.dist);
+let camSettled = false;
+
+function setZoom(v){
+  if (v == null) return CAM.zoom;
+  const z = Math.max(CAM.minZoom, Math.min(CAM.maxZoom, +v));
+  if (!isFinite(z)) return CAM.zoom;
+  CAM.zoom = z;
+  E.Save.write('shiba_zoom', +z.toFixed(3));
+  return CAM.zoom;
+}
+
+function updateCamera(dt){
+  const tx = S.x, ty = S.y + TARGET_H, tz = 0;
+
+  // 距離平滑（dolly，不用 FOV 縮放）
+  const wantDist = CAM.base * CAM.zoom;
+  if (!camSettled) CAM.dist = wantDist;
+  else CAM.dist += (wantDist - CAM.dist) * Math.min(1, dt * 12);
+
+  const offY = Math.sin(CAM.elev) * CAM.dist;
+  const offZ = Math.cos(CAM.elev) * CAM.dist;
+
+  if (S.mode === 'menu'){
+    // 標題畫面：繞著柴犬緩轉，但仍注視柴犬本體（保持正中）
+    const t = performance.now() * 0.0005;
+    const a = Math.sin(t) * 0.55;
+    r.camera.position.set(tx + Math.sin(a) * CAM.dist * 0.62,
+                          ty + offY * 0.62 + Math.sin(t * 1.7) * 0.1,
+                          tz + Math.cos(a) * CAM.dist * 0.9);
+    camTarget.set(tx, ty, tz);
+    r.camera.lookAt(camTarget);
+    camPos.copy(r.camera.position);
+    camSettled = false;
+    return;
+  }
+
+  // 速度感：FOV 微幅放大（不影響注視點與置中）
+  const speedK = Math.max(0, Math.min(1, (S.speed - CFG.baseSpeed) / (CFG.maxSpeed - CFG.baseSpeed)));
+  const fovT = CAM.fov + speedK * 4.5;
+  if (Math.abs(r.camera.fov - fovT) > 0.01){
+    r.camera.fov += (fovT - r.camera.fov) * Math.min(1, dt * 3);
+    r.camera.updateProjectionMatrix();
+  }
+
+  const bob = (S.mode === 'play') ? (Math.sin(S.runTime * 13) * 0.05 + Math.sin(S.runTime * 7.3) * 0.03) : 0;
+  let sx = 0, sy = 0;
+  if (S.shake > 0){
+    const k = S.shake * 0.45;
+    sx = (Math.random() - 0.5) * k;
+    sy = (Math.random() - 0.5) * k;
+  }
+
+  const wantY = ty + offY;
+  if (!camSettled){ camPos.y = wantY; camSettled = true; }
+  else camPos.y += (wantY - camPos.y) * Math.min(1, dt * 9);
+
+  // 水平精準跟隨（與角色同一 x），角色水平永遠在正中
+  camPos.x = tx;
+  camPos.z = tz + offZ;
+
+  r.camera.position.set(camPos.x + sx, camPos.y + bob + sy, camPos.z);
+  camTarget.set(tx, ty, tz);
+  r.camera.lookAt(camTarget);
+}
+
+/* ---------------- HUD ---------------- */
+let lastHud = 0, hudAcc = 0;
+function hudTick(dt){
+  if (S.mode !== 'play') return;
+  hudAcc += dt;
+  if (hudAcc < 0.08) return;
+  hudAcc = 0;
+  const sc = scoreNow();
+  if (sc !== lastHud){
+    el('score').textContent = sc;
+    lastHud = sc;
+  }
+  el('dist').textContent = Math.floor(S.distance) + ' m';
+  el('speedPill').textContent = '速度 Lv.' + S.level;
+  const cb = el('comboBox');
+  if (S.mult > 1){
+    cb.classList.add('on');
+    cb.textContent = '連擊 ×' + S.mult + (S.mult >= 5 ? ' MAX' : '');
+  } else {
+    cb.classList.remove('on');
+  }
+}
+
+/* ---------------- 主迴圈 ---------------- */
+let lastMode = '';
+E.makeLoop(function(dt){
+  if (S.mode === 'play') tick(dt);
+
+  // 動畫權重
+  if (shibaMixer){
+    if (S.mode === 'play'){
+      aRun.timeScale = 0.9 + (S.speed - CFG.baseSpeed)/(CFG.maxSpeed-CFG.baseSpeed)*0.75;
+    }
+    shibaMixer.update(dt);
+  }
+  updateParticles(dt);
+  updateCamera(dt);
+  hudTick(dt);
+  r.renderer.render(r.scene, r.camera);
+  lastMode = S.mode;
+});
+
+/* ---------------- 啟動 ---------------- */
+(async function init(){
+  try {
+    const t0 = performance.now();
+    MODELS = await E.loadAll(['shiba','vault','golem','spiderling','cola']);
+    shibaModel = E.cloneModel(MODELS.shiba);
+    E.normalize(shibaModel, 1.5);
+    shibaModel.traverse(o=>{ if(o.isMesh){ o.castShadow = true; o.receiveShadow = false; } });
+    shibaModel.rotation.y = Math.PI;
+    r.scene.add(shibaModel);
+
+    // Run 動作用 playClip
+    const run = E.playClip(shibaModel, MODELS.shiba, 'Run', { speed:1 });
+    shibaMixer = run.mixer;
+    aRun = run.action;
+    const idleClip = MODELS.shiba.animations.find(c=>c.name==='Idle') || MODELS.shiba.animations[0];
+    aIdle = shibaMixer.clipAction(idleClip);
+    aIdle.play();
+    aIdle.setEffectiveWeight(1);
+    aRun.setEffectiveWeight(0);
+
+    buildObstacle();
+    buildPickups();
+
+    // 暖機：先產生幾個障礙確認池可用（立刻回收）
+    const warm = spawnObstacle('vault_box', 0, -999);
+    if (warm){ release('vault_box', warm.o); obstacles.pop(); }
+
+    const ms = Math.round(performance.now() - t0);
+    G.notes.assets = Object.keys(MODELS).map(k=>k+':'+MODELS[k].animations.length+'動作');
+    G.notes.loadMs = ms;
+    el('bestScore').textContent = Math.floor(BEST.score||0);
+    G.ready = true;
+  } catch(err){
+    G.error = 'load: ' + (err && err.message || err);
+    console.error(err);
+  }
+})();
+
+/* ---------------- 驗收 hook ---------------- */
+G.hooks.state = function(){
+  return {
+    mode: S.mode, score: scoreNow(), hp: S.hp, distance: +S.distance.toFixed(1),
+    speed: +S.speed.toFixed(2), level: S.level, combo: S.combo, mult: S.mult,
+    cola: S.cola, bestCombo: S.bestCombo, elapsed: +S.elapsed.toFixed(2),
+    obstacles: obstacles.length, pickups: pickups.length,
+    player: { x:+S.x.toFixed(2), y:+S.y.toFixed(2), z:0, lane:S.lane },
+    fps: G.fps,
+    calls: r.renderer.info.render.calls, tris: r.renderer.info.render.triangles,
+    geo: r.renderer.info.memory.geometries, tex: r.renderer.info.memory.textures,
+    err: G.error
+  };
+};
+G.hooks.start = function(){ startGame(); return G.hooks.state(); };
+G.hooks.restart = function(){ restart(); return G.hooks.state(); };
+G.hooks.pause = function(){ if (S.mode==='play') setMode('paused'); };
+G.hooks.resume = function(){ if (S.mode==='paused') setMode('play'); };
+G.hooks.home = function(){ goHome(); };
+G.hooks.cheat = function(key, val){
+  if (key === 'hp') { S.hp = val; updateHearts(); }
+  else if (key === 'die'){ S.hp = 0; updateHearts(); endGame(); }
+  else if (key === 'hit'){ S.invuln = 0; hitPlayer({o:{g:{position:{x:S.x}}}}); }
+  else if (key === 'invuln'){ S.invuln = val == null ? 999 : val; }
+  else if (key === 'distance'){ S.distance = val; }
+  else if (key === 'level'){ S.level = val; }
+  else if (key === 'combo'){ S.combo = val; S.mult = Math.min(5, 1+Math.floor(val/4)); }
+  else if (key === 'cola'){ S.cola = val; }
+  return G.hooks.state();
+};
+G.hooks.spawn = function(type, lane, z){
+  const map = { box:'vault_box', row:'vault_row', hang:'vault_hang', golem:'golem_box', spider:'spider_box', cola:'cola', coin:'coin' };
+  const key = map[type] || 'vault_box';
+  if (key === 'cola' || key === 'coin') spawnPickup(key, lane==null?1:lane, z==null?-6:z, 0.85);
+  else spawnObstacle(key, lane==null?1:lane, z==null?-6:z);
+  return G.hooks.state();
+};
+G.hooks.step = function(dt, n){
+  dt = dt || 1/60; n = n || 1;
+  for (let i=0;i<n;i++) tick(dt);
+  r.renderer.render(r.scene, r.camera);
+  return G.hooks.state();
+};
+G.hooks.sim = function(dt, n){
+  dt = dt || 1/60; n = n || 1;
+  for (let i=0;i<n;i++) tick(dt);
+  return G.hooks.state();
+};
+G.hooks.act = function(name){
+  if (name === 'left') doLeft();
+  else if (name === 'right') doRight();
+  else if (name === 'jump') doJump();
+  else if (name === 'slide') doSlide();
+  return G.hooks.state();
+};
+G.hooks.world = function(){
+  return {
+    obstacles: obstacles.map(o=>({ key:o.key, lane:o.lane, z:+o.z.toFixed(2), x:+o.o.g.position.x.toFixed(2), yMin:o.yMin, yMax:o.yMax, hit:o.hit })),
+    pickups: pickups.map(p=>({ kind:p.kind, lane:p.lane, z:+p.z.toFixed(2), taken:p.taken }))
+  };
+};
+G.hooks.reset = function(){ resetState(); return G.hooks.state(); };
+
+/* 相機 hook：zoom 設定／讀取、相機與角色置中狀態 */
+G.hooks.zoom = function(v){
+  if (v == null) return CAM.zoom;
+  setZoom(v);
+  return CAM.zoom;
+};
+G.hooks.cam = function(){
+  const p = camTarget.clone().project(r.camera);
+  return {
+    dist: +CAM.dist.toFixed(2),
+    zoom: +CAM.zoom.toFixed(3),
+    fov: +r.camera.fov.toFixed(1),
+    ndc: { x:+p.x.toFixed(3), y:+p.y.toFixed(3) },
+    pos: { x:+r.camera.position.x.toFixed(2), y:+r.camera.position.y.toFixed(2), z:+r.camera.position.z.toFixed(2) },
+    target: { x:+camTarget.x.toFixed(2), y:+camTarget.y.toFixed(2), z:+camTarget.z.toFixed(2) },
+    charH: CHAR_H,
+    minDist: +(CAM.base * CAM.minZoom).toFixed(2)
+  };
+};
+})();
+</script>
+</body>
+</html>

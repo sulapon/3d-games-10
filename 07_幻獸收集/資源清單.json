@@ -1,0 +1,12 @@
+{
+  "assets": {
+    "qchar": "/home/ken/桌面/專案作品/圖轉3D_Q版/Q版角色_3D_20261130_1929.glb",
+    "spiderling": "/home/ken/桌面/專案作品/neko3d/mon_assets/spiderling.glb",
+    "fire": "/home/ken/桌面/專案作品/neko3d/mon_assets/fire.glb",
+    "cat": "/home/ken/桌面/專案作品/neko3d/mon_assets/cat.glb",
+    "ghost": "/home/ken/桌面/專案作品/neko3d/mon_assets/ghost.glb",
+    "golem": "/home/ken/桌面/專案作品/neko3d/mon_assets/golem.glb",
+    "banshee": "/home/ken/桌面/專案作品/neko3d/mon_assets/banshee.glb",
+    "assassin": "/home/ken/桌面/專案作品/neko3d/mon_assets/assassin.glb"
+  }
+}

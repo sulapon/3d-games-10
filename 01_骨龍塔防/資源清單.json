@@ -1,0 +1,13 @@
+{
+  "assets": {
+    "archer": "/home/ken/桌面/專案作品/neko3d/mon_assets/archer.glb",
+    "golem": "/home/ken/桌面/專案作品/neko3d/mon_assets/golem.glb",
+    "fire": "/home/ken/桌面/專案作品/neko3d/mon_assets/fire.glb",
+    "necro": "/home/ken/桌面/專案作品/neko3d/mon_assets/necro.glb",
+    "skeleton": "/home/ken/桌面/專案作品/neko3d/mon_assets/skeleton.glb",
+    "ghost": "/home/ken/桌面/專案作品/neko3d/mon_assets/ghost.glb",
+    "spiderling": "/home/ken/桌面/專案作品/neko3d/mon_assets/spiderling.glb",
+    "cyclops": "/home/ken/桌面/專案作品/neko3d/mon_assets/cyclops.glb",
+    "dragon": "/home/ken/桌面/專案作品/neko3d/mon_assets/dragon.glb"
+  }
+}

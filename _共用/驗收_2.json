@@ -1,0 +1,57 @@
+{
+ "06_可樂生存者": {
+  "load": {
+   "r": true,
+   "e": null
+  },
+  "secs": 1.2,
+  "state": "{\"mode\":\"play\",\"hp\":100,\"maxHp\":100,\"shield\":0,\"level\":1,\"xp\":0,\"xpNeed\":6,\"kills\":1,\"elapsed\":8.02,\"wave\":1,\"enemies\":7,\"boss\":null,\"cards\":0,\"upgrades\":{},\"stats\":{\"dmg\":9,\"fireInt\":0.62,\"mult\":1,\"pierce\":0,\"speed\":6.2},\"player\":{\"x\":0,\"z\":0},\"fps\":21,\"calls\":8,\"tris\":42507,\"geo\":14,\"tex\":15,\"best\":{\"time\":0,\"kills\":0,\"level\":1}}",
+  "cam": "{\"dist\":10.42,\"zoom\":0.6,\"ndc\":{\"x\":0,\"y\":0},\"pos\":{\"x\":0,\"y\":9.16,\"z\":6.48},\"target\":{\"x\":0,\"y\":1,\"z\":0},\"fog\":{\"near\":26,\"far\":76}}",
+  "zoom18": "{\"dist\":31.26,\"zoom\":1.8,\"ndc\":{\"x\":0,\"y\":0},\"pos\":{\"x\":0,\"y\":25.48,\"z\":19.44},\"target\":{\"x\":0,\"y\":1,\"z\":0},\"fog\":{\"near\":26,\"far\":136.8}}",
+  "err": "null"
+ },
+ "07_幻獸收集": {
+  "load": {
+   "r": true,
+   "e": null
+  },
+  "secs": 0.1,
+  "state": "{\"mode\":\"play\",\"paused\":false,\"dexOpen\":false,\"zone\":\"草原\",\"zoneIdx\":0,\"hp\":100,\"maxHp\":100,\"level\":1,\"caught\":0,\"caughtTypes\":0,\"unlocked\":0,\"counts\":{},\"best\":{},\"player\":{\"x\":0,\"z\":2.5},\"wild\":24,\"near\":{\"name\":\"草精蛛\",\"d\":6.43,\"id\":\"sp_c\"},\"battle\":null,\"net\":false,\"fps\":13,\"elapsed\":8.3,\"calls\":24,\"tris\":94841,\"geo\":15,\"tex\":10}",
+  "cam": "{\"mode\":\"play\",\"dist\":7.6,\"zoom\":1,\"base\":7.6,\"ndc\":{\"x\":0,\"y\":0,\"z\":0.974},\"modelNdc\":{\"x\":0,\"y\":-0.0178},\"modelY\":0.79,\"monNdc\":null,\"pos\":{\"x\":0,\"y\":3.968,\"z\":9.439},\"target\":{\"x\":0,\"y\":0.869,\"z\":2",
+  "zoom18": "{\"mode\":\"play\",\"dist\":13.68,\"zoom\":1.8,\"base\":7.6,\"ndc\":{\"x\":0,\"y\":0,\"z\":0.985},\"modelNdc\":{\"x\":0,\"y\":-0.0099},\"modelY\":0.79,\"monNdc\":null,\"pos\":{\"x\":0,\"y\":6.44",
+  "err": "null"
+ },
+ "08_魔像保齡球": {
+  "load": {
+   "r": true,
+   "e": null
+  },
+  "secs": 0.1,
+  "state": "{\"mode\":\"play\",\"score\":0,\"raw\":0,\"bossBonus\":0,\"frame\":1,\"ball\":{\"x\":0,\"z\":0.5,\"vz\":0,\"state\":\"aim\",\"gutter\":false},\"rolls\":[],\"pinsUp\":10,\"aim\":0,\"spin\":0,\"power\":0.72,\"zoom\":0.6,\"bossUp\":false,\"best\":0,\"recent\":[],\"fps\":17,\"calls\":39,\"tris\":60538,\"geo\":23,\"tex\":8}",
+  "cam": "{\"dist\":13.095,\"zoom\":0.6,\"zoomEff\":0.6,\"dolly\":0.6,\"fov\":46,\"pxPer001\":2.52,\"aimPxPerRad\":252.1,\"ndc\":{\"x\":0,\"y\":0.113},\"ballNdc\":{\"x\":0,\"y\":-0.595,\"front\":1},\"pos\":{\"x\":0,\"y\":1.174,\"z\":-2.56},\"targe",
+  "zoom18": "{\"dist\":27.338,\"zoom\":1.8,\"zoomEff\":1.8,\"dolly\":1.8,\"fov\":46,\"pxPer001\":0.76,\"aimPxPerRad\":75.7,\"ndc\":{\"x\":0,\"y\":0.079},\"ballNdc\":{\"x\":0,\"y\":-0.153,\"front\":1},\"",
+  "err": "null"
+ },
+ "09_骨龍競速": {
+  "load": {
+   "r": true,
+   "e": null
+  },
+  "secs": 1.0,
+  "state": "{\"mode\":\"play\",\"track\":0,\"trackName\":\"雲海初航\",\"progress\":0.1869,\"t\":0.1869,\"speed\":30,\"energy\":100,\"boost\":0,\"rings\":0,\"ringsTotal\":30,\"missed\":5,\"hits\":0,\"time\":8,\"best\":null,\"grade\":null,\"u\":0,\"v\":0,\"player\":{\"x\":-0.41,\"y\":-8.34,\"z\":-246.7},\"fps\":26,\"calls\":13,\"tris\":53280,\"geo\":11,\"tex\":7,\"dragon\":{\"size\":{\"x\":3.2,\"y\":2.67,\"z\":1.86}},\"trackInfo\":{\"idx\":0,\"name\":\"雲海初航\",\"len\":1369,\"rings\":30,\"obsta",
+  "cam": "{\"dist\":7.23,\"zoom\":0.6,\"ndc\":{\"x\":0,\"y\":-0.076},\"pos\":{\"x\":-0.97,\"y\":-6.51,\"z\":-237.43},\"target\":{\"x\":-0.3,\"y\":-7.69,\"z\":-248.15}}",
+  "zoom18": "{\"dist\":21.69,\"zoom\":1.8,\"ndc\":{\"x\":0,\"y\":-0.0567},\"pos\":{\"x\":-1.16,\"y\":-2.96,\"z\":-237.03},\"target\":{\"x\":0.78,\"y\":-6.05,\"z\":-262.01}}",
+  "err": "null"
+ },
+ "10_遺跡推箱": {
+  "load": {
+   "r": true,
+   "e": null
+  },
+  "secs": 1.1,
+  "state": "{\"mode\":\"play\",\"level\":1,\"moves\":0,\"won\":false,\"boxesOnGoal\":0,\"total\":3,\"goals\":3,\"par\":8,\"best\":null,\"stars\":0,\"lastStars\":0,\"player\":{\"x\":3,\"z\":3},\"boxes\":[{\"x\":2,\"z\":2},{\"x\":2,\"z\":3},{\"x\":2,\"z\":4}],\"camRot\":0,\"zoom\":1,\"dist\":18.4,\"grid\":{\"w\":7,\"h\":7},\"history\":0,\"unlocked\":1,\"totalStars\":0,\"elapsed\":8.07,\"fps\":17,\"calls\":9,\"tris\":101145,\"geo\":6,\"tex\":8}",
+  "cam": "{\"dist\":18.4,\"zoom\":1,\"baseD\":18.4,\"ndc\":{\"x\":0,\"y\":0},\"ndcFeet\":{\"x\":0,\"y\":-0.0488},\"pos\":{\"x\":0,\"y\":13.774,\"z\":12.88},\"target\":{\"x\":0,\"y\":0.526,\"z\":0},\"camRot\":0}",
+  "zoom18": "{\"dist\":33.12,\"zoom\":1.8,\"baseD\":18.4,\"ndc\":{\"x\":0,\"y\":0},\"ndcFeet\":{\"x\":0,\"y\":-0.0273},\"pos\":{\"x\":0,\"y\":24.372,\"z\":23.184},\"target\":{\"x\":0,\"y\":0.526,\"z\":0},\"ca",
+  "err": "null"
+ }
+}

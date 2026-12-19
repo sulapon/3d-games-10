@@ -1,0 +1,9 @@
+{
+  "assets": {
+    "cat": "/home/ken/桌面/專案作品/neko3d/mon_assets/cat.glb",
+    "fire": "/home/ken/桌面/專案作品/neko3d/mon_assets/fire.glb",
+    "ghost": "/home/ken/桌面/專案作品/neko3d/mon_assets/ghost.glb",
+    "spiderling": "/home/ken/桌面/專案作品/neko3d/mon_assets/spiderling.glb",
+    "camera": "/home/ken/桌面/專案作品/neko3d/mon_assets/camera.glb"
+  }
+}

@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>幽靈迴廊</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05090b;color:#dfe;
+    font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #app{position:fixed;inset:0}
+  canvas{display:block;touch-action:none}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 10px}
+  .hudTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .hudLeft{display:flex;flex-direction:column;gap:4px;width:clamp(76px,20vmin,152px)}
+  .bar{position:relative;height:clamp(13px,3.2vmin,19px);border-radius:10px;
+    background:rgba(0,0,0,.5);border:1px solid rgba(120,220,200,.35);overflow:hidden}
+  .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;display:block;
+    background:linear-gradient(90deg,#ff4d6a,#ff9a6b);transition:width .12s linear}
+  .bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(8px,2vmin,11px);font-weight:700;color:#fff;text-shadow:0 1px 2px #000;letter-spacing:.5px}
+  #batWrap{height:clamp(8px,2vmin,11px);border-color:rgba(120,220,200,.28)}
+  #batFill{background:linear-gradient(90deg,#2fd0ff,#8dffd6)}
+  #keySlots{display:flex;gap:clamp(4px,1.2vmin,7px);align-items:center;padding-top:2px}
+  .slot{width:clamp(18px,4.6vmin,26px);height:clamp(18px,4.6vmin,26px);border-radius:5px;
+    border:1px solid rgba(255,215,120,.45);background:rgba(255,215,120,.08);
+    display:flex;align-items:center;justify-content:center;font-size:clamp(9px,2.4vmin,14px);
+    color:rgba(255,215,120,.25);transform:rotate(45deg)}
+  .slot b{transform:rotate(-45deg);font-weight:700;line-height:1}
+  .slot.on{background:rgba(255,205,90,.85);border-color:#ffe9a8;color:#3a2600;
+    box-shadow:0 0 12px rgba(255,205,90,.8)}
+  .hudRight{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+  #hudInfo{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+  #hudLv{font-size:clamp(10px,2.4vmin,14px);color:#9fe8d8;letter-spacing:1px}
+  #hudTime{font-size:clamp(14px,3.6vmin,22px);font-weight:700;font-variant-numeric:tabular-nums;
+    color:#eafff9;text-shadow:0 2px 6px #000}
+  #btnPause{pointer-events:auto;margin-top:2px;width:clamp(28px,7vmin,38px);height:clamp(28px,7vmin,38px);
+    border-radius:9px;border:1px solid rgba(160,240,220,.4);background:rgba(8,24,26,.6);
+    color:#bff3e6;font-size:clamp(12px,3vmin,16px);line-height:1;cursor:pointer}
+  #crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;
+    border-radius:50%;background:rgba(190,255,240,.55);box-shadow:0 0 6px rgba(120,255,220,.6)}
+  #prompt{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);
+    transform:translateX(-50%);max-width:76vw;text-align:center;padding:7px 14px;border-radius:10px;
+    background:rgba(4,16,18,.72);border:1px solid rgba(120,240,210,.35);color:#d8fff4;
+    font-size:clamp(11px,2.8vmin,15px);opacity:0;transition:opacity .18s;white-space:nowrap}
+  #prompt.on{opacity:1}
+  #btns{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);
+    display:flex;gap:8px;pointer-events:none}
+  .act{pointer-events:auto;width:clamp(46px,12vmin,62px);height:clamp(46px,12vmin,62px);
+    border-radius:50%;border:1px solid rgba(150,240,215,.45);background:rgba(6,26,28,.62);
+    color:#cdf6ea;font-size:clamp(10px,2.5vmin,13px);font-weight:600;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;
+    backdrop-filter:blur(2px);transition:transform .08s,background .12s}
+  .act:active,.act.hold{background:rgba(60,220,190,.35);transform:scale(.94)}
+
+  /* ---------- 縮放（FOV）---------- */
+  #zoomCtl{position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+  #zoomCtl button{pointer-events:auto;width:44px;height:44px;min-width:44px;min-height:44px;
+    border-radius:50%;border:1px solid rgba(150,240,215,.45);background:rgba(6,26,28,.55);
+    color:#cdf6ea;font-size:22px;font-weight:700;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(2px);transition:transform .08s,background .12s}
+  #zoomCtl button:active{background:rgba(60,220,190,.35);transform:scale(.92)}
+  #zoomPct{font-size:10px;letter-spacing:.5px;color:rgba(190,255,240,.7);
+    font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+
+  /* ---------- 覆蓋畫面 ---------- */
+  #overlay{position:fixed;inset:0;z-index:40;pointer-events:none}
+  .screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    padding:16px;pointer-events:auto;
+    background:radial-gradient(ellipse at 50% 40%,rgba(8,32,34,.82),rgba(2,6,8,.96))}
+  .screen.on{display:flex}
+  .panel{width:min(94vw,520px);max-height:94vh;overflow:auto;padding:clamp(16px,4vmin,30px);
+    border-radius:18px;border:1px solid rgba(110,235,205,.28);
+    background:linear-gradient(180deg,rgba(10,30,34,.92),rgba(4,12,14,.96));
+    box-shadow:0 18px 60px rgba(0,0,0,.7),inset 0 0 60px rgba(30,180,150,.06);text-align:center}
+  h1{margin:0 0 6px;font-size:clamp(24px,7.4vmin,44px);letter-spacing:clamp(2px,1.2vmin,8px);
+    color:#eafff8;text-shadow:0 0 18px rgba(80,255,210,.55),0 0 46px rgba(40,180,160,.35)}
+  h2{margin:0 0 10px;font-size:clamp(18px,4.6vmin,28px);color:#d8fff2;letter-spacing:2px}
+  .sub{color:#8fc9bd;font-size:clamp(11px,2.7vmin,14px);line-height:1.7;margin:0 0 14px}
+  .big{font-size:clamp(26px,7vmin,42px);font-weight:800;color:#ffe08a;font-variant-numeric:tabular-nums;
+    text-shadow:0 0 22px rgba(255,200,80,.5);margin:6px 0}
+  .rank{font-size:clamp(46px,13vmin,86px);font-weight:900;line-height:1;
+    color:#7dffd2;text-shadow:0 0 30px rgba(80,255,210,.7)}
+  .btn{display:inline-block;margin:6px 5px 0;padding:clamp(9px,2.4vmin,13px) clamp(20px,5vmin,34px);
+    border-radius:12px;border:1px solid rgba(120,255,215,.55);cursor:pointer;
+    background:linear-gradient(180deg,rgba(40,190,160,.35),rgba(10,70,64,.6));
+    color:#e6fff8;font-size:clamp(13px,3.2vmin,17px);font-weight:700;letter-spacing:2px;
+    font-family:inherit;transition:transform .1s,box-shadow .15s}
+  .btn:hover{box-shadow:0 0 22px rgba(80,255,210,.45)}
+  .btn:active{transform:scale(.96)}
+  .btn.ghost{background:rgba(255,255,255,.05);border-color:rgba(180,220,220,.3);color:#bcd8d2;font-weight:500}
+  .keys{margin:14px auto 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;
+    font-size:clamp(10px,2.6vmin,13px);color:#9ecfc4;text-align:left;max-width:340px}
+  .keys b{color:#e9fffa;font-weight:600;white-space:nowrap}
+  .rec{margin-top:12px;font-size:clamp(10px,2.5vmin,13px);color:#7fb8ad;letter-spacing:1px}
+  .rec span{color:#ffe08a;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div class="hudTop">
+    <div class="hudLeft" id="hudLeft">
+      <div class="bar" id="hpWrap"><i id="hpFill"></i><span id="hpTxt">100</span></div>
+      <div class="bar" id="batWrap"><i id="batFill"></i></div>
+    </div>
+    <div id="keySlots"><div class="slot"><b>1</b></div><div class="slot"><b>2</b></div><div class="slot"><b>3</b></div></div>
+    <div class="hudRight" id="hudRight">
+      <div id="hudInfo"><b id="hudLv">第 1 關</b><span id="hudTime">00:00</span></div>
+    </div>
+    <button id="btnPause">⏸</button>
+  </div>
+  <div id="crosshair"></div>
+  <div id="prompt"></div>
+  <div id="zoomCtl" style="display:none">
+    <button id="btnZoomIn" aria-label="拉近">＋</button>
+    <span id="zoomPct">100%</span>
+    <button id="btnZoomOut" aria-label="拉遠">－</button>
+  </div>
+  <div id="btns">
+    <button class="act" id="btnE">互動</button>
+    <button class="act" id="btnF">手電筒</button>
+    <button class="act" id="btnRun">衝刺</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="screen on" id="scrTitle">
+    <div class="panel">
+      <h1>幽靈迴廊</h1>
+      <p class="sub">收集 3 把鑰匙，躲開迴廊裡的幽靈，回到發光的出口逃出迷宮。<br>手電筒電量有限，摸黑時幽靈更難察覺你。</p>
+      <div id="titleBtns">
+        <button class="btn" id="btnStart">開始遊戲</button>
+        <button class="btn ghost" id="btnContinue" style="display:none">繼續</button>
+      </div>
+      <div class="keys">
+        <b>移動</b><span>WASD／方向鍵／左半螢幕虛擬搖桿</span>
+        <b>視角</b><span>滑鼠（點擊鎖定）／右半螢幕拖曳</span>
+        <b>互動 E</b><span>開啟鑰匙箱、通過出口</span>
+        <b>手電筒 F</b><span>關燈省電，電量會慢慢回復</span>
+        <b>衝刺 Shift</b><span>跑得快但耗電，也會被幽靈聽見</span>
+        <b>縮放</b><span>滑鼠滾輪／雙指捏合／右側 ＋－</span>
+        <b>暫停 Esc</b><span>隨時暫停</span>
+      </div>
+      <div class="rec" id="recTitle"></div>
+    </div>
+  </div>
+
+  <div class="screen" id="scrPause">
+    <div class="panel">
+      <h2>已暫停</h2>
+      <p class="sub" id="pauseInfo"></p>
+      <button class="btn" id="btnResume">繼續遊戲</button>
+      <button class="btn ghost" id="btnQuit">回主選單</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scrClear">
+    <div class="panel">
+      <h2 id="clearTitle">第 1 關 完成</h2>
+      <div class="big" id="clearTime">00:00</div>
+      <p class="sub" id="clearSub">準備好進入更深的一層了嗎？</p>
+      <button class="btn" id="btnNext">下一關</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scrDead">
+    <div class="panel">
+      <h2 style="color:#ff8f9c">你被幽靈抓住了</h2>
+      <p class="sub" id="deadSub">幽靈的手穿過你的胸口，走廊的燈又暗了一分。</p>
+      <button class="btn" id="btnRetry">重試本關</button>
+      <button class="btn ghost" id="btnBackTitle">回主選單</button>
+    </div>
+  </div>
+
+  <div class="screen" id="scrWin">
+    <div class="panel">
+      <h1 style="font-size:clamp(22px,6vmin,36px)">逃出迴廊</h1>
+      <p class="sub">五層迷宮，全部走完。</p>
+      <div class="big" id="winTime">00:00</div>
+      <div class="rank" id="winRank">S</div>
+      <div class="rec" id="winBest"></div>
+      <div style="margin-top:14px">
+        <button class="btn" id="btnAgain">再玩一次</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--LIB:three-->
+<!--LIB:gltf-->
+<!--LIB:skel-->
+<!--LIB:engine-->
+<!--ASSETS-->
+<script>
+(function(){
+'use strict';
+const E = window.ENGINE, G = window.__G;
+const $ = function(id){ return document.getElementById(id); };
+
+/* =========================================================
+   常數
+   ========================================================= */
+const CELL = 2.0, WALL_H = 3.0, PR = 0.34, EYE = 1.60;
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+const MAX_LEVEL = 5;
+const TILE = 2.0;
+
+/* =========================================================
+   場景
+   ========================================================= */
+const r = E.createScene({ bg:0x05090b, fov:55, shadow:true,
+  fog:{ color:0x061013, near:1.0, far:23 } });
+const scene = r.scene, camera = r.camera, renderer = r.renderer;
+
+const hemi = E.hemiLight(scene, 0x2e5a60, 0x050a0c, 0.62);
+const dir = E.sunLight(scene, { intensity:0.22, x:8, y:20, z:6, map:512, extent:40 });
+dir.color.setHex(0x9fc8d8);
+
+/* 手電筒（掛在相機） */
+const flash = new THREE.SpotLight(0xfff1c8, 2.6, 21, 0.64, 0.55, 1.4);
+flash.position.set(0, 0, 0);
+flash.castShadow = false;
+const flashTarget = new THREE.Object3D();
+flashTarget.position.set(0, 0, -1);
+camera.add(flash);
+camera.add(flashTarget);
+flash.target = flashTarget;
+scene.add(camera);
+
+const nearGlow = new THREE.PointLight(0x6fd8c0, 0.55, 5.2, 2);
+camera.add(nearGlow);
+
+/* =========================================================
+   縮放（第一人稱：改 FOV，不移動相機 → 不會穿牆）
+   zoom 大 = 拉近 = FOV 小
+   ========================================================= */
+const ZOOM_MIN = 0.55, ZOOM_MAX = 2.4;
+const FOV_BASE = 55, FOV_MIN = 32, FOV_MAX = 78, FOV_K = 0.62;
+let zoom = 1;
+
+function zoomToFov(z){
+  const f = FOV_BASE * Math.pow(1/z, FOV_K);
+  return Math.max(FOV_MIN, Math.min(FOV_MAX, f));
+}
+
+const zoomPct = $('zoomPct');
+function setZoomCtl(on){
+  const el = $('zoomCtl');
+  if (el) el.style.display = on ? 'flex' : 'none';
+}
+function applyZoom(){
+  camera.fov = zoomToFov(zoom);
+  camera.updateProjectionMatrix();
+  if (zoomPct) zoomPct.textContent = Math.round(zoom*100) + '%';
+}
+
+function setZoom(v){
+  v = +v;
+  if (!isFinite(v)) return zoom;
+  v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, v));
+  zoom = v;
+  applyZoom();
+  E.Save.write('zoom', Math.round(zoom*1000)/1000);
+  return zoom;
+}
+
+(function initZoom(){
+  const saved = E.Save.read('zoom', 1);
+  zoom = (typeof saved === 'number' && isFinite(saved))
+    ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, saved)) : 1;
+  applyZoom();
+})();
+
+$('btnZoomIn').addEventListener('pointerdown', function(e){
+  e.preventDefault(); e.stopPropagation();
+  E.Audio.resume(); E.Audio.click();
+  setZoom(zoom * 1.18);
+});
+$('btnZoomOut').addEventListener('pointerdown', function(e){
+  e.preventDefault(); e.stopPropagation();
+  E.Audio.resume(); E.Audio.click();
+  setZoom(zoom / 1.18);
+});
+
+
+/* =========================================================
+   程序化貼圖
+   ========================================================= */
+function mkTex(size, draw){
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d');
+  draw(x, size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  return t;
+}
+function rnd(a,b){ return a + Math.random()*(b-a); }
+
+const texWall = mkTex(128, function(x,s){
+  x.fillStyle = '#242c30'; x.fillRect(0,0,s,s);
+  for (let i=0;i<2400;i++){
+    const v = 26 + Math.random()*30;
+    x.fillStyle = 'rgba(' + (v|0) + ',' + ((v*1.06)|0) + ',' + ((v*1.02)|0) + ',0.55)';
+    x.fillRect(Math.random()*s, Math.random()*s, 2, 2);
+  }
+  // 磚縫
+  x.strokeStyle = 'rgba(10,14,16,0.85)'; x.lineWidth = 3;
+  for (let y=0;y<=s;y+=32){
+    x.beginPath(); x.moveTo(0,y+0.5); x.lineTo(s,y+0.5); x.stroke();
+    const off = (y/32)%2 ? 32 : 0;
+    for (let xx=off; xx<=s; xx+=64){
+      x.beginPath(); x.moveTo(xx+0.5,y); x.lineTo(xx+0.5,y+32); x.stroke();
+    }
+  }
+  // 水漬
+  for (let i=0;i<9;i++){
+    const gx=Math.random()*s, gy=Math.random()*s, gr=rnd(8,26);
+    const g = x.createRadialGradient(gx,gy,1,gx,gy,gr);
+    g.addColorStop(0,'rgba(40,80,70,0.30)');
+    g.addColorStop(1,'rgba(40,80,70,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(gx,gy,gr,0,6.283); x.fill();
+  }
+});
+
+const texFloor = mkTex(128, function(x,s){
+  x.fillStyle = '#1b2226'; x.fillRect(0,0,s,s);
+  for (let i=0;i<1800;i++){
+    const v = 18 + Math.random()*26;
+    x.fillStyle='rgba('+(v|0)+','+((v*1.1)|0)+','+((v*1.05)|0)+',0.6)';
+    x.fillRect(Math.random()*s, Math.random()*s, 3, 3);
+  }
+  x.strokeStyle='rgba(6,9,10,0.9)'; x.lineWidth=2;
+  for (let i=0;i<=s;i+=64){
+    x.beginPath(); x.moveTo(i+.5,0); x.lineTo(i+.5,s); x.stroke();
+    x.beginPath(); x.moveTo(0,i+.5); x.lineTo(s,i+.5); x.stroke();
+  }
+  for (let i=0;i<14;i++){
+    const gx=Math.random()*s, gy=Math.random()*s, gr=rnd(6,20);
+    const g=x.createRadialGradient(gx,gy,1,gx,gy,gr);
+    g.addColorStop(0,'rgba(28,70,54,0.34)'); g.addColorStop(1,'rgba(28,70,54,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(gx,gy,gr,0,6.283); x.fill();
+  }
+});
+
+const texCeil = mkTex(128, function(x,s){
+  x.fillStyle='#131a1d'; x.fillRect(0,0,s,s);
+  for (let i=0;i<1200;i++){
+    const v=12+Math.random()*18;
+    x.fillStyle='rgba('+(v|0)+','+(v|0)+','+((v*1.1)|0)+',0.6)';
+    x.fillRect(Math.random()*s,Math.random()*s,3,3);
+  }
+  x.strokeStyle='rgba(4,6,8,0.8)'; x.lineWidth=2;
+  for (let i=0;i<=s;i+=42){
+    x.beginPath(); x.moveTo(i+.5,0); x.lineTo(i+.5,s); x.stroke();
+    x.beginPath(); x.moveTo(0,i+.5); x.lineTo(s,i+.5); x.stroke();
+  }
+});
+
+/* 光暈 sprite 貼圖 */
+const texGlow = mkTex(64, function(x,s){
+  const g = x.createRadialGradient(s/2,s/2,1,s/2,s/2,s/2);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(0.35,'rgba(255,255,255,0.42)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g; x.fillRect(0,0,s,s);
+});
+texGlow.wrapS = texGlow.wrapT = THREE.ClampToEdgeWrapping;
+
+/* 出口門貼圖 */
+const texDoor = mkTex(128, function(x,s){
+  x.fillStyle='#03110d'; x.fillRect(0,0,s,s);
+  const g = x.createRadialGradient(s/2,s*0.62,4,s/2,s*0.62,s*0.72);
+  g.addColorStop(0,'rgba(150,255,215,0.95)');
+  g.addColorStop(0.45,'rgba(40,190,150,0.45)');
+  g.addColorStop(1,'rgba(10,50,40,0)');
+  x.fillStyle=g; x.fillRect(0,0,s,s);
+  x.fillStyle='rgba(215,255,240,0.95)';
+  x.font='bold 26px system-ui,sans-serif';
+  x.textAlign='center'; x.textBaseline='middle';
+  x.fillText('出口', s/2, s*0.62);
+});
+texDoor.wrapS = texDoor.wrapT = THREE.ClampToEdgeWrapping;
+
+/* =========================================================
+   材質
+   ========================================================= */
+const matWall = new THREE.MeshStandardMaterial({ map:texWall, color:0x93a4a8, roughness:0.94, metalness:0.04 });
+const matFloor = new THREE.MeshStandardMaterial({ map:texFloor, color:0x8fa0a2, roughness:0.92, metalness:0.05 });
+const matCeil = new THREE.MeshStandardMaterial({ map:texCeil, color:0x7c8c92, roughness:1.0, metalness:0.0 });
+const matDoor = new THREE.MeshBasicMaterial({ map:texDoor, transparent:true, opacity:0.95,
+  blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
+const matDoorFrame = new THREE.MeshStandardMaterial({ color:0x1b3a34, emissive:0x1e6e58,
+  emissiveIntensity:0.55, roughness:0.7, metalness:0.3 });
+
+/* =========================================================
+   迷宮
+   ========================================================= */
+const M = { W:0, H:0, grid:null, wx:null, wz:null, dist:null, start:0, exit:0 };
+const levelGroup = new THREE.Group();
+scene.add(levelGroup);
+
+let wallMesh = null, floorMesh = null, ceilMesh = null;
+let doorGroup = null, doorLight = null;
+
+function cellIdx(cx,cz){ return cz*M.W + cx; }
+function worldX(cx){ return (cx - (M.W-1)/2) * CELL; }
+function worldZ(cz){ return (cz - (M.H-1)/2) * CELL; }
+function cellOfX(x){ return Math.round(x/CELL + (M.W-1)/2); }
+function cellOfZ(z){ return Math.round(z/CELL + (M.H-1)/2); }
+function isWallCell(cx,cz){
+  if (cx<0||cz<0||cx>=M.W||cz>=M.H) return true;
+  return M.grid[cz*M.W+cx] === 1;
+}
+function isWallWorld(x,z){ return isWallCell(cellOfX(x), cellOfZ(z)); }
+
+function genMaze(W,H){
+  const n = W*H;
+  const g = new Uint8Array(n).fill(1);
+  const ix = function(x,y){ return y*W+x; };
+  const stack = [[1,1]];
+  g[ix(1,1)] = 0;
+  while (stack.length){
+    const cur = stack[stack.length-1];
+    const x = cur[0], y = cur[1];
+    const dirs = DIRS.slice();
+    for (let i=dirs.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; const t=dirs[i]; dirs[i]=dirs[j]; dirs[j]=t; }
+    let moved = false;
+    for (let k=0;k<4;k++){
+      const nx = x + dirs[k][0]*2, ny = y + dirs[k][1]*2;
+      if (nx>0 && ny>0 && nx<W-1 && ny<H-1 && g[ix(nx,ny)] === 1){
+        g[ix(x+dirs[k][0], y+dirs[k][1])] = 0;
+        g[ix(nx,ny)] = 0;
+        stack.push([nx,ny]);
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) stack.pop();
+  }
+  // 打通部分死路，形成迴圈（更好逃、更好玩）
+  for (let y=1;y<H-1;y+=2){
+    for (let x=1;x<W-1;x+=2){
+      if (g[ix(x,y)] !== 0) continue;
+      let open = 0;
+      for (let k=0;k<4;k++){
+        if (g[ix(x+DIRS[k][0], y+DIRS[k][1])] === 0) open++;
+      }
+      if (open === 1 && Math.random() < 0.45){
+        const order = [0,1,2,3].sort(function(){ return Math.random()-0.5; });
+        for (let k=0;k<4;k++){
+          const d = DIRS[order[k]];
+          const wx = x+d[0]*2, wy = y+d[1]*2;
+          if (wx>0 && wy>0 && wx<W-1 && wy<H-1 && g[ix(x+d[0], y+d[1])] === 1 && g[ix(wx,wy)] === 0){
+            g[ix(x+d[0], y+d[1])] = 0;
+            break;
+          }
+        }
+      }
+    }
+  }
+  return g;
+}
+
+function bfsDist(from){
+  const n = M.W*M.H;
+  const d = new Int32Array(n).fill(-1);
+  const q = [from]; d[from] = 0;
+  let head = 0;
+  while (head < q.length){
+    const c = q[head++];
+    const cx = c % M.W, cz = (c / M.W) | 0;
+    for (let k=0;k<4;k++){
+      const nx = cx + DIRS[k][0], nz = cz + DIRS[k][1];
+      if (nx<0||nz<0||nx>=M.W||nz>=M.H) continue;
+      const ni = nz*M.W+nx;
+      if (d[ni] !== -1 || M.grid[ni] === 1) continue;
+      d[ni] = d[c] + 1;
+      q.push(ni);
+    }
+  }
+  return d;
+}
+
+function buildWallGeometry(){
+  const W = M.W, H = M.H, hw = CELL/2, h = WALL_H;
+  const P = [], N = [], U = [], I = [];
+  const faces = [
+    { n:[1,0,0],  u:[0,0,-1], v:[0,1,0], su:hw, sv:h/2 },
+    { n:[-1,0,0], u:[0,0,1],  v:[0,1,0], su:hw, sv:h/2 },
+    { n:[0,0,1],  u:[1,0,0],  v:[0,1,0], su:hw, sv:h/2 },
+    { n:[0,0,-1], u:[-1,0,0], v:[0,1,0], su:hw, sv:h/2 },
+    { n:[0,1,0],  u:[1,0,0],  v:[0,0,-1],su:hw, sv:hw }
+  ];
+  let cells = 0;
+  for (let cz=0; cz<H; cz++){
+    for (let cx=0; cx<W; cx++){
+      if (M.grid[cz*W+cx] !== 1) continue;
+      // 只留與走道相鄰的牆
+      let near = false;
+      for (let k=0;k<4;k++){
+        const nx = cx+DIRS[k][0], nz = cz+DIRS[k][1];
+        if (nx<0||nz<0||nx>=W||nz>=H) continue;
+        if (M.grid[nz*W+nx] === 0){ near = true; break; }
+      }
+      if (!near) continue;
+      cells++;
+      const bx = worldX(cx), bz = worldZ(cz);
+      for (let fi=0; fi<faces.length; fi++){
+        const f = faces[fi];
+        const cxw = bx + f.n[0]*hw;
+        const cyw = h/2 + f.n[1]*(h/2);
+        const czw = bz + f.n[2]*hw;
+        const ux=f.u[0], uy=f.u[1], uz=f.u[2];
+        const vx=f.v[0], vy=f.v[1], vz=f.v[2];
+        const su=f.su, sv=f.sv;
+        const b = P.length/3;
+        // A,B,C,D
+        const ax = cxw - ux*su - vx*sv, ay = cyw - uy*su - vy*sv, az = czw - uz*su - vz*sv;
+        const bx2= cxw + ux*su - vx*sv, by = cyw + uy*su - vy*sv, bz2= czw + uz*su - vz*sv;
+        const cx2= cxw + ux*su + vx*sv, cy = cyw + uy*su + vy*sv, cz2= czw + uz*su + vz*sv;
+        const dx = cxw - ux*su + vx*sv, dy = cyw - uy*su + vy*sv, dz = czw - uz*su + vz*sv;
+        P.push(ax,ay,az, bx2,by,bz2, cx2,cy,cz2, dx,dy,dz);
+        for (let q=0;q<4;q++) N.push(f.n[0], f.n[1], f.n[2]);
+        const wU = (su*2)/TILE, hV = (sv*2)/TILE;
+        U.push(0,0, wU,0, wU,hV, 0,hV);
+        I.push(b, b+1, b+2, b, b+2, b+3);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  geo.setIndex(I);
+  geo.computeBoundingSphere();
+  return { geo: geo, cells: cells };
+}
+
+function disposeLevel(){
+  if (wallMesh){ levelGroup.remove(wallMesh); wallMesh.geometry.dispose(); wallMesh = null; }
+  if (floorMesh){ levelGroup.remove(floorMesh); floorMesh.geometry.dispose(); floorMesh = null; }
+  if (ceilMesh){ levelGroup.remove(ceilMesh); ceilMesh.geometry.dispose(); ceilMesh = null; }
+}
+
+function buildLevel(level){
+  disposeLevel();
+  const size = 11 + (level-1)*2;
+  M.W = size; M.H = size;
+  M.grid = genMaze(size, size);
+  M.wx = new Float32Array(size*size);
+  M.wz = new Float32Array(size*size);
+  for (let cz=0;cz<size;cz++) for (let cx=0;cx<size;cx++){
+    M.wx[cz*size+cx] = worldX(cx);
+    M.wz[cz*size+cx] = worldZ(cz);
+  }
+  M.start = cellIdx(1,1);
+
+  const wg = buildWallGeometry();
+  wallMesh = new THREE.Mesh(wg.geo, matWall);
+  wallMesh.castShadow = true; wallMesh.receiveShadow = true;
+  wallMesh.matrixAutoUpdate = false;
+  levelGroup.add(wallMesh);
+
+  const fw = size*CELL, fh = size*CELL;
+  const fgeo = new THREE.PlaneGeometry(fw, fh);
+  fgeo.rotateX(-Math.PI/2);
+  floorMesh = new THREE.Mesh(fgeo, matFloor);
+  floorMesh.receiveShadow = true;
+  floorMesh.position.y = 0;
+  levelGroup.add(floorMesh);
+
+  const cgeo = new THREE.PlaneGeometry(fw, fh);
+  cgeo.rotateX(Math.PI/2);
+  ceilMesh = new THREE.Mesh(cgeo, matCeil);
+  ceilMesh.position.y = WALL_H;
+  levelGroup.add(ceilMesh);
+
+  texFloor.repeat.set(size, size);
+  texCeil.repeat.set(size, size);
+
+  // 距離圖 → 出口在最遠處
+  const dist = bfsDist(M.start);
+  M.dist = dist;
+  let far = M.start, best = -1;
+  for (let i=0;i<dist.length;i++){ if (dist[i] > best){ best = dist[i]; far = i; } }
+  M.exit = far;
+
+  // 出口門
+  if (!doorGroup){
+    doorGroup = new THREE.Group();
+    const frameMat = matDoorFrame;
+    const pg = new THREE.BoxGeometry(0.22, 2.9, 0.22);
+    const p1 = new THREE.Mesh(pg, frameMat); p1.position.set(-0.78, 1.45, 0);
+    const p2 = new THREE.Mesh(pg, frameMat); p2.position.set(0.78, 1.45, 0);
+    const bg2 = new THREE.BoxGeometry(1.78, 0.2, 0.24);
+    const p3 = new THREE.Mesh(bg2, frameMat); p3.position.set(0, 2.86, 0);
+    doorGroup.add(p1, p2, p3);
+    const panelGeo = new THREE.PlaneGeometry(1.42, 2.62);
+    const panel = new THREE.Mesh(panelGeo, matDoor);
+    panel.position.set(0, 1.34, 0.02);
+    doorGroup.add(panel);
+    doorGroup.userData.panel = panel;
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map:texGlow, color:0x54ffc4,
+      transparent:true, opacity:0.5, depthWrite:false, blending:THREE.AdditiveBlending }));
+    gl.scale.set(4.2, 4.2, 1); gl.position.set(0, 1.4, 0.3);
+    doorGroup.add(gl);
+    doorGroup.userData.glow = gl;
+    doorLight = new THREE.PointLight(0x46ffc0, 1.5, 8, 2);
+    doorLight.position.set(0, 1.7, 0.5);
+    doorGroup.add(doorLight);
+    scene.add(doorGroup);
+  }
+  doorGroup.visible = true;
+  doorGroup.position.set(M.wx[M.exit], 0, M.wz[M.exit]);
+  // 面向最近的走道
+  {
+    const cx = M.exit % M.W, cz = (M.exit / M.W)|0;
+    let rot = 0;
+    if (!isWallCell(cx, cz-1)) rot = 0;
+    else if (!isWallCell(cx, cz+1)) rot = Math.PI;
+    else if (!isWallCell(cx-1, cz)) rot = Math.PI/2;
+    else rot = -Math.PI/2;
+    doorGroup.rotation.y = rot;
+  }
+
+  placeVaults();
+  placeEnemies(level);
+
+  // 玩家
+  P.x = M.wx[M.start]; P.z = M.wz[M.start];
+  P.yaw = 0; P.pitch = 0; P.kx = 0; P.kz = 0;
+  // 面向空曠方向
+  {
+    const cx = 1, cz = 1;
+    if (!isWallCell(cx, cz+1)) P.yaw = Math.PI;
+    else if (!isWallCell(cx+1, cz)) P.yaw = -Math.PI/2;
+  }
+
+  // 迷宮內少量點光源（固定 3 個，不隨關卡增加）
+  placeAmbientLamps();
+}
+
+/* ---------- 迷宮點光源 ---------- */
+const lamps = [];
+function placeAmbientLamps(){
+  if (!lamps.length){
+    for (let i=0;i<3;i++){
+      const l = new THREE.PointLight(0x3fd8b0, 0.85, 7.5, 2);
+      scene.add(l);
+      lamps.push(l);
+    }
+  }
+  const cells = [];
+  for (let i=0;i<M.grid.length;i++) if (M.grid[i]===0) cells.push(i);
+  for (let i=0;i<lamps.length;i++){
+    const c = cells[(Math.random()*cells.length)|0];
+    lamps[i].position.set(M.wx[c], 2.35, M.wz[c]);
+    lamps[i].visible = true;
+  }
+}
+
+/* =========================================================
+   玩家
+   ========================================================= */
+const P = { x:0, z:0, yaw:0, pitch:0, kx:0, kz:0, bobT:0, stepAcc:0 };
+
+function canStand(x, z){
+  const rr = PR;
+  if (isWallWorld(x, z)) return false;
+  if (isWallWorld(x-rr, z-rr)) return false;
+  if (isWallWorld(x+rr, z-rr)) return false;
+  if (isWallWorld(x-rr, z+rr)) return false;
+  if (isWallWorld(x+rr, z+rr)) return false;
+  return true;
+}
+
+// 若被卡在牆內（傳送或生成位置異常），推到最近的合法格子中心
+function unstick(){
+  if (canStand(P.x, P.z)) return;
+  const cx = cellOfX(P.x), cz = cellOfZ(P.z);
+  let bx = 0, bz = 0, bd = 1e9;
+  for (let rad=0; rad<=3; rad++){
+    for (let dz=-rad; dz<=rad; dz++){
+      for (let dx=-rad; dx<=rad; dx++){
+        const nx = cx+dx, nz = cz+dz;
+        if (isWallCell(nx, nz)) continue;
+        const wx = worldX(nx), wz = worldZ(nz);
+        if (!canStand(wx, wz)) continue;
+        const d = Math.hypot(wx-P.x, wz-P.z);
+        if (d < bd){ bd = d; bx = wx; bz = wz; }
+      }
+    }
+    if (bd < 1e9) break;
+  }
+  if (bd < 1e9){ P.x = bx; P.z = bz; }
+}
+
+/* =========================================================
+   遊戲狀態
+   ========================================================= */
+const S = {
+  mode:'title', level:1, keys:0, hp:100, maxHp:100,
+  battery:100, flashOn:true,
+  elapsed:0, total:0, levelTimes:[],
+  invuln:0, shake:0, hurtFlash:0,
+  sprintTouch:false, banned:0,
+  beatT:0, deadT:0
+};
+
+const save = E.Save.read('ghost', { best:null, level:1 });
+
+/* =========================================================
+   敵人
+   ========================================================= */
+const enemies = [];
+let ghostGltf = null, bansheeGltf = null, catGltf = null, vaultGltf = null;
+const vaults = [];
+let keyBoxesReady = false;
+
+function tintGhost(obj, opacity, colorHex, emissive){
+  obj.traverse(function(m){
+    if (!m.isMesh || !m.material) return;
+    const mat = m.material;
+    if (mat.transparent === undefined) return;
+    mat.transparent = true;
+    mat.opacity = opacity;
+    mat.depthWrite = false;
+    if (emissive && mat.emissive){
+      mat.emissive.setHex(emissive);
+      mat.emissiveIntensity = 0.55;
+    }
+    if (colorHex && mat.color) mat.color.setHex(colorHex);
+    m.castShadow = false;
+    m.receiveShadow = false;
+  });
+}
+
+function makeEnemy(gltf, type, height, opacity){
+  const holder = new THREE.Group();
+  const model = E.cloneModel(gltf);
+  E.normalize(model, height);
+  tintGhost(model, opacity, null, null);
+  holder.add(model);
+  scene.add(holder);
+  const e = {
+    type: type, holder: holder, model: model,
+    baseY: model.position.y,
+    pos: new THREE.Vector3(), path: null, repath: 0,
+    state: 'idle', bob: Math.random()*6.28, active: false,
+    speed: 1.5, chase: 2.4, sight: 12, cool: 0, t: 0
+  };
+  if (type === 'ghost'){ e.speed = 1.45; e.chase = 2.35; e.sight = 12; }
+  if (type === 'banshee'){ e.speed = 2.0; e.chase = 3.15; e.sight = 40; }
+  if (type === 'cat'){ e.speed = 1.2; e.chase = 3.5; e.sight = 7; }
+  enemies.push(e);
+  return e;
+}
+
+function losClear(ax, az, bx, bz){
+  const dx = bx-ax, dz = bz-az;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.001) return true;
+  const steps = Math.ceil(d / 0.3);
+  for (let i=1;i<steps;i++){
+    const t = i/steps;
+    if (isWallWorld(ax + dx*t, az + dz*t)) return false;
+  }
+  return true;
+}
+
+function bfsPath(a, b){
+  const W = M.W, H = M.H, n = W*H;
+  if (a === b) return [a];
+  const prev = new Int32Array(n).fill(-2);
+  const q = [a]; prev[a] = -1;
+  let head = 0, found = false;
+  while (head < q.length){
+    const c = q[head++];
+    if (c === b){ found = true; break; }
+    const cx = c % W, cz = (c/W)|0;
+    for (let k=0;k<4;k++){
+      const nx = cx + DIRS[k][0], nz = cz + DIRS[k][1];
+      if (nx<0||nz<0||nx>=W||nz>=H) continue;
+      const ni = nz*W+nx;
+      if (prev[ni] !== -2 || M.grid[ni] === 1) continue;
+      prev[ni] = c; q.push(ni);
+    }
+  }
+  if (!found) return null;
+  const out = [];
+  let c = b;
+  while (c !== -1){ out.push(c); c = prev[c]; }
+  out.reverse();
+  return out;
+}
+
+function followPath(e, dt, speed){
+  if (!e.path || e.path.length < 2) return false;
+  const tgt = e.path[1];
+  const tx = M.wx[tgt], tz = M.wz[tgt];
+  let dx = tx - e.pos.x, dz = tz - e.pos.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.14){ e.path.shift(); return true; }
+  const s = Math.min(speed*dt, d);
+  e.pos.x += dx/d*s;
+  e.pos.z += dz/d*s;
+  e.holder.rotation.y = Math.atan2(dx, dz);
+  return true;
+}
+
+function randomOpenCell(){
+  for (let i=0;i<64;i++){
+    const c = (Math.random()*M.grid.length)|0;
+    if (M.grid[c] === 0) return c;
+  }
+  return M.start;
+}
+
+function placeEnemies(level){
+  let gi = 0;
+  const ghostCount = 1 + Math.floor(level/2);
+  const startCell = M.start;
+  const spots = [];
+  for (let i=0;i<40 && spots.length < 6;i++){
+    const c = randomOpenCell();
+    const d = M.dist[c];
+    if (d > 8 && spots.indexOf(c) < 0) spots.push(c);
+  }
+  for (let i=0;i<enemies.length;i++){
+    const e = enemies[i];
+    if (e.type === 'ghost'){
+      if (gi < ghostCount){
+        const c = spots[gi] != null ? spots[gi] : randomOpenCell();
+        e.pos.set(M.wx[c], 0, M.wz[c]);
+        e.active = true; e.state = 'patrol'; e.path = null; e.repath = 0;
+        e.holder.visible = true;
+        gi++;
+      } else { e.active = false; e.holder.visible = false; }
+    } else if (e.type === 'banshee'){
+      e.active = false; e.holder.visible = false;
+      e.pos.set(M.wx[M.exit], 0, M.wz[M.exit]);
+    } else if (e.type === 'cat'){
+      const c = spots[spots.length-1] != null ? spots[spots.length-1] : randomOpenCell();
+      e.pos.set(M.wx[c], 0, M.wz[c]);
+      e.active = true; e.state = 'lurk'; e.path = null;
+      e.holder.visible = true;
+    }
+  }
+}
+
+function updateEnemy(e, dt){
+  if (!e.active) return;
+  e.t += dt; e.bob += dt;
+  const dx = P.x - e.pos.x, dz = P.z - e.pos.z;
+  const dist = Math.hypot(dx, dz);
+
+  const sees = dist < e.sight && losClear(e.pos.x, e.pos.z, P.x, P.z);
+
+  if (e.type === 'banshee'){
+    e.repath -= dt;
+    if (e.repath <= 0){
+      e.repath = 0.35;
+      const p = bfsPath(cellIdx(cellOfX(e.pos.x), cellOfZ(e.pos.z)), cellIdx(cellOfX(P.x), cellOfZ(P.z)));
+      if (p) e.path = p;
+    }
+    followPath(e, dt, e.chase);
+    if (dist < 1.05) hitPlayer(e);
+  } else if (e.type === 'cat'){
+    e.cool -= dt;
+    if (e.state === 'lurk'){
+      if (sees && dist < 6.5 && e.cool <= 0){
+        e.state = 'lunge'; e.repath = 0;
+      } else {
+        // 原地緩慢轉身
+        e.holder.rotation.y += dt*0.35;
+      }
+    } else if (e.state === 'lunge'){
+      e.repath -= dt;
+      if (e.repath <= 0){
+        e.repath = 0.3;
+        const p = bfsPath(cellIdx(cellOfX(e.pos.x), cellOfZ(e.pos.z)), cellIdx(cellOfX(P.x), cellOfZ(P.z)));
+        if (p) e.path = p;
+      }
+      followPath(e, dt, e.chase);
+      if (dist < 0.95){ hitPlayer(e); e.state = 'lurk'; e.cool = 3.0; e.path = null; }
+      else if (dist > 11){ e.state = 'lurk'; e.cool = 1.5; }
+    }
+  } else {
+    // 巡邏幽靈
+    if (sees && dist < e.sight){
+      e.state = 'chase';
+      e.repath -= dt;
+      if (e.repath <= 0){
+        e.repath = 0.4;
+        const p = bfsPath(cellIdx(cellOfX(e.pos.x), cellOfZ(e.pos.z)), cellIdx(cellOfX(P.x), cellOfZ(P.z)));
+        if (p) e.path = p;
+      }
+      followPath(e, dt, e.chase);
+      if (dist < 0.95) hitPlayer(e);
+    } else {
+      e.state = 'patrol';
+      if (!e.path || e.path.length < 2){
+        const tgt = randomOpenCell();
+        const p = bfsPath(cellIdx(cellOfX(e.pos.x), cellOfZ(e.pos.z)), tgt);
+        e.path = p || [tgt];
+        e.repath = 2.0;
+      }
+      followPath(e, dt, e.speed);
+      e.repath -= dt;
+      if (e.repath <= 0){ e.path = null; e.repath = 2.0; }
+    }
+  }
+
+  // 浮動
+  e.model.position.y = e.baseY + Math.sin(e.bob*1.9)*0.16;
+  e.holder.position.set(e.pos.x, 0, e.pos.z);
+}
+
+function hitPlayer(e){
+  if (S.invuln > 0 || S.mode !== 'play') return;
+  S.hp -= 25;
+  S.invuln = 1.5;
+  S.shake = 0.55;
+  S.hurtFlash = 0.55;
+  const dx = P.x - e.pos.x, dz = P.z - e.pos.z;
+  const d = Math.hypot(dx, dz) || 1;
+  P.kx = dx/d * 5.2; P.kz = dz/d * 5.2;
+  E.Audio.hurt();
+  if (S.hp <= 0){ S.hp = 0; die(); }
+}
+
+/* =========================================================
+   鑰匙箱
+   ========================================================= */
+function makeVault(i){
+  const g = new THREE.Group();
+  const model = E.cloneModel(vaultGltf);
+  E.normalize(model, 1.05);
+  g.add(model);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:texGlow, color:0xffcf5e,
+    transparent:true, opacity:0.45, depthWrite:false, blending:THREE.AdditiveBlending }));
+  glow.scale.set(2.6, 2.6, 1); glow.position.y = 0.9;
+  g.add(glow);
+  g.userData.model = model;
+  g.userData.glow = glow;
+  scene.add(g);
+  const v = { grp:g, cell:0, taken:false, spin:Math.random()*6.28 };
+  vaults.push(v);
+  return v;
+}
+
+function placeVaults(){
+  const open = [];
+  for (let i=0;i<M.grid.length;i++) if (M.grid[i] === 0) open.push(i);
+  const maxD = M.dist[M.exit] || 1;
+  const cand = open.filter(function(c){ return M.dist[c] > maxD*0.28 && c !== M.exit; });
+  const picked = [];
+  for (let i=0;i<3;i++){
+    let bestC = -1, bestScore = -1;
+    for (let k=0;k<cand.length;k++){
+      const c = cand[k];
+      if (picked.indexOf(c) >= 0) continue;
+      let sep = 1e9;
+      for (let j=0;j<picked.length;j++){
+        const a = picked[j];
+        const d = Math.hypot((c%M.W)-(a%M.W), ((c/M.W)|0)-((a/M.W)|0));
+        if (d < sep) sep = d;
+      }
+      const score = sep + M.dist[c]*0.35 + Math.random()*0.6;
+      if (score > bestScore){ bestScore = score; bestC = c; }
+    }
+    if (bestC < 0) bestC = randomOpenCell();
+    picked.push(bestC);
+  }
+  for (let i=0;i<vaults.length;i++){
+    const v = vaults[i];
+    v.cell = picked[i];
+    v.taken = false;
+    v.grp.visible = true;
+    v.grp.position.set(M.wx[v.cell], 0, M.wz[v.cell]);
+    v.grp.scale.setScalar(1);
+    v.grp.userData.glow.material.opacity = 0.45;
+  }
+}
+
+function nearestVault(radius){
+  let best = null, bd = radius;
+  for (let i=0;i<vaults.length;i++){
+    const v = vaults[i];
+    if (v.taken) continue;
+    const d = Math.hypot(v.grp.position.x - P.x, v.grp.position.z - P.z);
+    if (d < bd){ bd = d; best = v; }
+  }
+  return best;
+}
+
+function collectVault(v){
+  if (!v || v.taken) return false;
+  v.taken = true;
+  v.grp.visible = false;
+  S.keys++;
+  E.Audio.coin();
+  E.burst(scene, new THREE.Vector3(v.grp.position.x, 0.9, v.grp.position.z), 0xffd76a, 26, { speed:4.5, size:0.16, life:0.85 });
+  showPrompt('取得鑰匙 ' + S.keys + ' / 3', 1.6);
+  if (S.keys >= 2) spawnBanshee();
+  return true;
+}
+
+function spawnBanshee(){
+  const b = enemies.find(function(e){ return e.type === 'banshee'; });
+  if (!b || b.active) return;
+  b.active = true;
+  b.holder.visible = true;
+  b.pos.set(M.wx[M.exit], 0, M.wz[M.exit]);
+  b.path = null; b.repath = 0;
+  E.Audio.beep(180, 0.7, 'sawtooth', 0.16, 70);
+  showPrompt('女妖甦醒了——她在追你', 2.2);
+}
+
+/* =========================================================
+   音效輔助
+   ========================================================= */
+function heartbeat(dt){
+  let near = 99;
+  for (let i=0;i<enemies.length;i++){
+    const e = enemies[i];
+    if (!e.active) continue;
+    const d = Math.hypot(e.pos.x-P.x, e.pos.z-P.z);
+    if (d < near) near = d;
+  }
+  if (near > 14) { S.beatT = 0.6; return; }
+  S.beatT -= dt;
+  if (S.beatT <= 0){
+    const rate = 0.35 + Math.min(near, 14)/14 * 1.15;
+    S.beatT = rate;
+    const g = 0.05 + (1 - Math.min(near,14)/14) * 0.13;
+    E.Audio.beep(56, 0.16, 'sine', g, 40);
+    setTimeout(function(){ E.Audio.beep(48, 0.13, 'sine', g*0.7, 34); }, 130);
+  }
+}
+
+/* =========================================================
+   輸入
+   ========================================================= */
+const joy = new E.Joystick(renderer.domElement, { zone:0.5, radius:66 });
+const drag = new E.CameraDrag(renderer.domElement, { zone:0.5, sens:0.0045 });
+const keys = {};
+let pointerLocked = false;
+
+/* ---------- 縮放輸入：滾輪 ---------- */
+window.addEventListener('wheel', function(ev){
+  if (!ev.deltaY) return;
+  // 覆蓋畫面的面板若需要滾動，不要攔
+  if (ev.target && ev.target.closest && ev.target.closest('.panel')) return;
+  ev.preventDefault();
+  // 往上滾（deltaY<0）= 拉近
+  const f = Math.exp(-ev.deltaY * 0.0011);
+  setZoom(zoom * f);
+}, { passive:false });
+
+/* ---------- 縮放輸入：雙指捏合（兩指都在右半＝非搖桿區才生效） ---------- */
+const pinchPts = new Map();
+let pinching = false, pinchD0 = 0, pinchZ0 = 1;
+
+function pinchDist(){
+  const a = pinchPts.values();
+  const p1 = a.next().value, p2 = a.next().value;
+  if (!p1 || !p2) return 0;
+  return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+}
+function pinchAbortGestures(){
+  // 把搖桿／拖曳殘留的指標狀態清掉，避免捏合時角色亂走、視角亂轉
+  try {
+    joy.pid = null; joy.active = false; joy.x = 0; joy.y = 0;
+    joy.pad.style.display = 'none';
+  } catch(err){}
+  try { drag.pid = null; drag.dx = 0; drag.dy = 0; } catch(err){}
+}
+
+window.addEventListener('pointerdown', function(ev){
+  if (ev.pointerType === 'mouse') return;
+  if (ev.target !== renderer.domElement) return;
+  pinchPts.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  if (pinchPts.size === 2){
+    const arr = Array.from(pinchPts.values());
+    const nonStick = window.innerWidth * 0.5;  // 左半是浮動搖桿區
+    if (arr[0].x > nonStick && arr[1].x > nonStick){
+      pinching = true;
+      pinchD0 = pinchDist() || 1;
+      pinchZ0 = zoom;
+      pinchAbortGestures();
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  }
+}, true);
+
+window.addEventListener('pointermove', function(ev){
+  if (!pinching || !pinchPts.has(ev.pointerId)) return;
+  pinchPts.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  const d = pinchDist();
+  if (d > 8 && pinchD0 > 8) setZoom(pinchZ0 * (d / pinchD0));
+  ev.preventDefault();
+  ev.stopPropagation();
+}, { capture:true, passive:false });
+
+function pinchEnd(ev){
+  if (!pinchPts.has(ev.pointerId)) return;
+  pinchPts.delete(ev.pointerId);
+  if (pinching && pinchPts.size < 2){ pinching = false; pinchD0 = 0; }
+}
+window.addEventListener('pointerup', pinchEnd, true);
+window.addEventListener('pointercancel', pinchEnd, true);
+
+window.addEventListener('keydown', function(ev){
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyE','KeyF','Tab'].indexOf(ev.code) >= 0) ev.preventDefault();
+  keys[ev.code] = true;
+  if (ev.code === 'KeyE') interact();
+  if (ev.code === 'KeyF') toggleFlash();
+  if (ev.code === 'Escape' || ev.code === 'KeyP'){
+    if (S.mode === 'play') pauseGame();
+    else if (S.mode === 'pause') resumeGame();
+  }
+  E.Audio.resume();
+});
+window.addEventListener('keyup', function(ev){ keys[ev.code] = false; });
+
+renderer.domElement.addEventListener('pointerdown', function(ev){
+  E.Audio.resume();
+  if (S.mode !== 'play') return;
+  if (ev.pointerType === 'mouse' && !pointerLocked && renderer.domElement.requestPointerLock){
+    try { renderer.domElement.requestPointerLock(); } catch(err){}
+  }
+});
+document.addEventListener('pointerlockchange', function(){
+  const was = pointerLocked;
+  pointerLocked = document.pointerLockElement === renderer.domElement;
+  if (was && !pointerLocked && S.mode === 'play') pauseGame();
+});
+document.addEventListener('mousemove', function(ev){
+  if (!pointerLocked || S.mode !== 'play') return;
+  P.yaw -= ev.movementX * 0.0022;
+  P.pitch -= ev.movementY * 0.0022;
+  P.pitch = Math.max(-1.25, Math.min(1.25, P.pitch));
+});
+
+/* 觸控按鈕 */
+function bindHold(el, on, off){
+  el.addEventListener('pointerdown', function(e){ e.preventDefault(); el.classList.add('hold'); on(); });
+  el.addEventListener('pointerup', function(e){ e.preventDefault(); el.classList.remove('hold'); if (off) off(); });
+  el.addEventListener('pointercancel', function(){ el.classList.remove('hold'); if (off) off(); });
+  el.addEventListener('pointerleave', function(){ el.classList.remove('hold'); if (off) off(); });
+}
+$('btnE').addEventListener('pointerdown', function(e){ e.preventDefault(); E.Audio.resume(); interact(); });
+$('btnF').addEventListener('pointerdown', function(e){ e.preventDefault(); toggleFlash(); });
+bindHold($('btnRun'), function(){ S.sprintTouch = true; }, function(){ S.sprintTouch = false; });
+$('btnPause').addEventListener('click', function(){ if (S.mode === 'play') pauseGame(); else if (S.mode === 'pause') resumeGame(); });
+
+/* =========================================================
+   互動 / 手電筒
+   ========================================================= */
+function toggleFlash(){
+  S.flashOn = !S.flashOn;
+  E.Audio.click();
+  showPrompt(S.flashOn ? '手電筒 開' : '手電筒 關（充電中）', 1.0);
+}
+
+function interact(){
+  if (S.mode !== 'play') return;
+  const v = nearestVault(2.5);
+  if (v){ collectVault(v); return; }
+  const dx = P.x - M.wx[M.exit], dz = P.z - M.wz[M.exit];
+  if (Math.hypot(dx, dz) < 2.6){
+    if (S.keys >= 3) clearLevel();
+    else showPrompt('出口需要 3 把鑰匙（目前 ' + S.keys + '）', 1.4);
+  }
+}
+
+/* =========================================================
+   提示文字
+   ========================================================= */
+let promptT = 0;
+const promptEl = $('prompt');
+function showPrompt(txt, secs){
+  promptEl.textContent = txt;
+  promptEl.classList.add('on');
+  promptT = secs || 1.5;
+}
+
+/* =========================================================
+   模擬
+   ========================================================= */
+const tmpV = new THREE.Vector3();
+
+function simulate(dt){
+  S.elapsed += dt;
+  S.total += dt;
+  if (S.invuln > 0) S.invuln -= dt;
+  if (S.shake > 0) S.shake = Math.max(0, S.shake - dt*1.6);
+  if (S.hurtFlash > 0) S.hurtFlash = Math.max(0, S.hurtFlash - dt*1.4);
+
+  // ---- 視角（拖曳） ----
+  const dd = drag.consume();
+  if (!pointerLocked && (dd.dx || dd.dy)){
+    P.yaw -= dd.dx;
+    P.pitch -= dd.dy;
+    P.pitch = Math.max(-1.25, Math.min(1.25, P.pitch));
+  }
+
+  // ---- 移動 ----
+  if (!canStand(P.x, P.z)) unstick();
+  const mv = joy.value();
+  let fwd = -mv.y, str = mv.x;
+  if (keys.KeyW || keys.ArrowUp) fwd = 1;
+  if (keys.KeyS || keys.ArrowDown) fwd = -1;
+  if (keys.KeyA || keys.ArrowLeft) str = -1;
+  if (keys.KeyD || keys.ArrowRight) str = 1;
+  const mag = Math.hypot(fwd, str);
+  if (mag > 1){ fwd /= mag; str /= mag; }
+
+  const sprinting = (keys.ShiftLeft || keys.ShiftRight || S.sprintTouch) && mag > 0.1;
+  const speed = (sprinting ? 4.5 : 2.7) * (S.battery <= 0 ? 0.85 : 1);
+
+  const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+  let vx = (-sy*fwd + cy*str) * speed;
+  let vz = (-cy*fwd - sy*str) * speed;
+
+  // 擊退
+  if (Math.abs(P.kx) > 0.01 || Math.abs(P.kz) > 0.01){
+    vx += P.kx; vz += P.kz;
+    P.kx *= Math.pow(0.02, dt); P.kz *= Math.pow(0.02, dt);
+  }
+
+  const nx = P.x + vx*dt;
+  if (canStand(nx, P.z)) P.x = nx; else P.kx = 0;
+  const nz = P.z + vz*dt;
+  if (canStand(P.x, nz)) P.z = nz; else P.kz = 0;
+
+  // 步伐聲
+  const moved = Math.hypot(vx, vz) * dt;
+  P.stepAcc += moved;
+  P.bobT += moved * 1.5;
+  if (P.stepAcc > (sprinting ? 1.45 : 1.05)){
+    P.stepAcc = 0;
+    E.Audio.noise(0.07, 0.10, 620 + Math.random()*260);
+  }
+
+  // ---- 手電筒電量 ----
+  if (S.flashOn){
+    S.battery -= dt * (sprinting ? 5.2 : 2.1);
+    if (S.battery <= 0){ S.battery = 0; S.flashOn = false; E.Audio.beep(120, 0.3, 'square', 0.12, 60); }
+  } else {
+    S.battery = Math.min(100, S.battery + dt * 5.5);
+    if (S.battery > 12 && !S.flashOn && S.battery >= 100) { /* 充滿不自動開 */ }
+  }
+  flash.visible = S.flashOn;
+  flash.intensity = S.flashOn ? (1.8 + Math.random()*0.12 + (S.battery < 20 ? Math.sin(S.elapsed*22)*0.5 : 0)) : 0;
+  nearGlow.intensity = S.flashOn ? 0.55 : 0.18;
+
+  // ---- 相機 ----
+  const bobY = Math.sin(P.bobT*6.2) * 0.045;
+  const shk = S.shake > 0 ? S.shake*0.12 : 0;
+  camera.position.set(
+    P.x + (Math.random()-0.5)*shk,
+    EYE + bobY + (Math.random()-0.5)*shk,
+    P.z + (Math.random()-0.5)*shk
+  );
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = P.yaw;
+  camera.rotation.x = P.pitch;
+  camera.rotation.z = Math.sin(P.bobT*3.1) * 0.012 + (Math.random()-0.5)*shk*0.3;
+
+  // ---- 敵人 ----
+  for (let i=0;i<enemies.length;i++) updateEnemy(enemies[i], dt);
+  if (S.mode !== 'play') return;
+
+  // ---- 鑰匙箱旋轉 ----
+  for (let i=0;i<vaults.length;i++){
+    const v = vaults[i];
+    if (!v.grp.visible) continue;
+    v.spin += dt * 1.1;
+    v.grp.rotation.y = v.spin;
+    v.grp.userData.glow.material.opacity = 0.35 + Math.sin(S.elapsed*3 + i)*0.14;
+  }
+
+  // ---- 出口 ----
+  const ex = P.x - M.wx[M.exit], ez = P.z - M.wz[M.exit];
+  const exitDist = Math.hypot(ex, ez);
+  doorGroup.userData.glow.material.opacity = 0.4 + Math.sin(S.elapsed*2.2)*0.18;
+  if (doorLight) doorLight.intensity = 1.2 + Math.sin(S.elapsed*2.2)*0.5;
+
+  if (exitDist < 1.5 && S.keys >= 3){ clearLevel(); return; }
+
+  // ---- 提示 ----
+  let ptxt = '';
+  const nv = nearestVault(2.5);
+  if (nv) ptxt = '按 E 開啟鑰匙箱';
+  else if (exitDist < 2.8){
+    ptxt = S.keys >= 3 ? '按 E 逃出迷宮' : '需要 3 把鑰匙（' + S.keys + '/3）';
+  }
+  if (ptxt){
+    if (promptEl.textContent !== ptxt || !promptEl.classList.contains('on')){
+      promptEl.textContent = ptxt;
+      promptEl.classList.add('on');
+    }
+    promptT = Math.max(promptT, 0.15);
+  } else if (promptT > 0){
+    promptT -= dt;
+    if (promptT <= 0) promptEl.classList.remove('on');
+  }
+
+  heartbeat(dt);
+
+  // ---- 天花板水滴 ----
+  updateDrips(dt);
+}
+
+/* ---------- 水滴粒子 ---------- */
+const DRIP_N = 90;
+let dripGeo = null, dripPts = null, dripVy = null;
+function initDrips(){
+  dripGeo = new THREE.BufferGeometry();
+  const arr = new Float32Array(DRIP_N*3);
+  dripVy = new Float32Array(DRIP_N);
+  for (let i=0;i<DRIP_N;i++){
+    arr[i*3] = P.x + rnd(-8,8);
+    arr[i*3+1] = rnd(0.3, WALL_H);
+    arr[i*3+2] = P.z + rnd(-8,8);
+    dripVy[i] = rnd(1.6, 3.4);
+  }
+  dripGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const mat = new THREE.PointsMaterial({ color:0x9fd8e0, size:0.055, transparent:true,
+    opacity:0.55, depthWrite:false, sizeAttenuation:true });
+  dripPts = new THREE.Points(dripGeo, mat);
+  dripPts.frustumCulled = false;
+  scene.add(dripPts);
+}
+function updateDrips(dt){
+  if (!dripGeo) return;
+  const a = dripGeo.attributes.position.array;
+  for (let i=0;i<DRIP_N;i++){
+    a[i*3+1] -= dripVy[i]*dt;
+    if (a[i*3+1] < 0.05){
+      a[i*3+1] = WALL_H;
+      a[i*3] = P.x + rnd(-9,9);
+      a[i*3+2] = P.z + rnd(-9,9);
+      dripVy[i] = rnd(1.6, 3.4);
+    }
+  }
+  dripGeo.attributes.position.needsUpdate = true;
+}
+
+/* =========================================================
+   流程
+   ========================================================= */
+function fmt(t){
+  t = Math.max(0, t);
+  const m = Math.floor(t/60);
+  const s = Math.floor(t%60);
+  return (m<10?'0':'') + m + ':' + (s<10?'0':'') + s;
+}
+
+function hideScreens(){
+  const all = document.querySelectorAll('.screen');
+  for (let i=0;i<all.length;i++) all[i].classList.remove('on');
+}
+function showScreen(id){
+  hideScreens();
+  $(id).classList.add('on');
+}
+
+function startLevel(level){
+  S.level = level;
+  S.keys = 0;
+  S.hp = 100;
+  S.battery = 100;
+  S.flashOn = true;
+  S.elapsed = 0;
+  S.invuln = 1.0;
+  S.shake = 0; S.hurtFlash = 0;
+  S.beatT = 0;
+  buildLevel(level);
+  updateHUD(true);
+  hideScreens();
+  setZoomCtl(true);
+  S.mode = 'play';
+  save.level = level;
+  E.Save.write('ghost', { best: save.best, level: level });
+}
+
+function pauseGame(){
+  if (S.mode !== 'play') return;
+  S.mode = 'pause';
+  $('pauseInfo').textContent = '第 ' + S.level + ' 關　鑰匙 ' + S.keys + '/3　' + fmt(S.elapsed);
+  showScreen('scrPause');
+  setZoomCtl(false);
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+function resumeGame(){
+  if (S.mode !== 'pause') return;
+  hideScreens();
+  setZoomCtl(true);
+  S.mode = 'play';
+}
+
+function clearLevel(){
+  if (S.mode !== 'play') return;
+  S.mode = 'clear';
+  S.levelTimes.push(S.elapsed);
+  E.Audio.levelup();
+  $('clearTitle').textContent = '第 ' + S.level + ' 關 完成';
+  $('clearTime').textContent = fmt(S.elapsed);
+  $('clearSub').textContent = S.level >= MAX_LEVEL ? '最後一層的門已經打開…' : '準備好進入更深的一層了嗎？';
+  $('btnNext').textContent = S.level >= MAX_LEVEL ? '看看結果' : '下一關';
+  showScreen('scrClear');
+  setZoomCtl(false);
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+
+function nextLevel(){
+  if (S.level >= MAX_LEVEL){ winGame(); return; }
+  startLevel(S.level + 1);
+}
+
+function winGame(){
+  S.mode = 'win';
+  const total = S.total;
+  const rank = total <= 300 ? 'S' : (total <= 480 ? 'A' : 'B');
+  $('winTime').textContent = fmt(total);
+  $('winRank').textContent = rank;
+  let msg = '';
+  if (save.best == null || total < save.best){
+    save.best = total;
+    E.Save.write('ghost', { best: total, level: MAX_LEVEL });
+    msg = '新紀錄！最佳總時間 <span>' + fmt(total) + '</span>';
+  } else {
+    msg = '最佳總時間 <span>' + fmt(save.best) + '</span>';
+  }
+  $('winBest').innerHTML = msg;
+  E.Audio.win();
+  showScreen('scrWin');
+  setZoomCtl(false);
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+
+function die(){
+  S.mode = 'dead';
+  E.Audio.lose();
+  $('deadSub').textContent = '第 ' + S.level + ' 關　已取得 ' + S.keys + ' / 3 把鑰匙';
+  showScreen('scrDead');
+  setZoomCtl(false);
+  if (document.exitPointerLock) document.exitPointerLock();
+}
+
+function restartLevel(){
+  S.total = 0;
+  S.levelTimes = [];
+  startLevel(S.level);
+}
+
+function backToTitle(){
+  S.mode = 'title';
+  showScreen('scrTitle');
+  setZoomCtl(false);
+  refreshTitle();
+}
+
+function refreshTitle(){
+  const cont = $('btnContinue');
+  if (save && save.level > 1){
+    cont.style.display = '';
+    cont.textContent = '繼續（第 ' + save.level + ' 關）';
+  } else {
+    cont.style.display = 'none';
+  }
+  $('recTitle').innerHTML = save.best != null
+    ? '最佳總時間 <span>' + fmt(save.best) + '</span>'
+    : '尚無紀錄 — 你的第一次逃脫';
+}
+
+/* =========================================================
+   HUD
+   ========================================================= */
+let hudAcc = 0;
+const hpFill = $('hpFill'), hpTxt = $('hpTxt'), batFill = $('batFill');
+const slotEls = document.querySelectorAll('#keySlots .slot');
+const hudLv = $('hudLv'), hudTime = $('hudTime');
+let lastKeyCount = -1, lastHp = -1;
+
+function updateHUD(force){
+  const hpPct = Math.max(0, S.hp) / S.maxHp * 100;
+  hpFill.style.width = hpPct + '%';
+  if (force || S.hp !== lastHp){ hpTxt.textContent = Math.max(0, Math.round(S.hp)); lastHp = S.hp; }
+  batFill.style.width = Math.max(0, S.battery) + '%';
+  batFill.style.background = S.battery < 20
+    ? 'linear-gradient(90deg,#ff5a4d,#ffa14d)'
+    : 'linear-gradient(90deg,#2fd0ff,#8dffd6)';
+  if (force || S.keys !== lastKeyCount){
+    for (let i=0;i<slotEls.length;i++){
+      if (i < S.keys) slotEls[i].classList.add('on');
+      else slotEls[i].classList.remove('on');
+    }
+    lastKeyCount = S.keys;
+  }
+  hudLv.textContent = '第 ' + S.level + ' 關';
+  hudTime.textContent = fmt(S.elapsed);
+}
+
+/* =========================================================
+   主迴圈
+   ========================================================= */
+E.makeLoop(function(dt){
+  if (S.mode === 'play') simulate(dt);
+  else {
+    // 靜止時仍讓相機保持最後位置
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = P.yaw;
+    camera.rotation.x = P.pitch;
+  }
+  hudAcc += dt;
+  if (hudAcc > 0.08){ hudAcc = 0; updateHUD(false); }
+  renderer.render(scene, camera);
+});
+
+/* =========================================================
+   畫面按鈕
+   ========================================================= */
+$('btnStart').addEventListener('click', function(){
+  E.Audio.resume(); E.Audio.click();
+  S.total = 0; S.levelTimes = [];
+  startLevel(1);
+});
+$('btnContinue').addEventListener('click', function(){
+  E.Audio.resume(); E.Audio.click();
+  S.total = 0; S.levelTimes = [];
+  startLevel(Math.max(1, Math.min(MAX_LEVEL, save.level || 1)));
+});
+$('btnResume').addEventListener('click', function(){ E.Audio.click(); resumeGame(); });
+$('btnQuit').addEventListener('click', function(){ E.Audio.click(); backToTitle(); });
+$('btnNext').addEventListener('click', function(){ E.Audio.click(); nextLevel(); });
+$('btnRetry').addEventListener('click', function(){ E.Audio.click(); restartLevel(); });
+$('btnBackTitle').addEventListener('click', function(){ E.Audio.click(); backToTitle(); });
+$('btnAgain').addEventListener('click', function(){
+  E.Audio.click();
+  S.total = 0; S.levelTimes = [];
+  startLevel(1);
+});
+
+/* =========================================================
+   載入
+   ========================================================= */
+(async function init(){
+  try {
+    const t0 = performance.now();
+    const all = await E.loadAll(['ghost','banshee','cat','vault']);
+    ghostGltf = all.ghost; bansheeGltf = all.banshee; catGltf = all.cat; vaultGltf = all.vault;
+
+    for (let i=0;i<3;i++) makeEnemy(ghostGltf, 'ghost', 1.55, 0.60);
+    const banshee = makeEnemy(bansheeGltf, 'banshee', 1.92, 0.78);
+    const bansheeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map:texGlow, color:0xff5566,
+      transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending }));
+    bansheeGlow.scale.set(3.4,3.4,1); bansheeGlow.position.y = 1.1;
+    banshee.holder.add(bansheeGlow);
+    makeEnemy(catGltf, 'cat', 0.85, 0.85);
+
+    for (let i=0;i<3;i++) makeVault(i);
+    initDrips();
+
+    // 先在背景建好第 1 關（讓 state() 一開始就有迷宮）
+    buildLevel(1);
+    camera.position.set(P.x, EYE, P.z);
+
+    const loadMs = performance.now() - t0;
+    G.notes.loadMs = Math.round(loadMs);
+    G.notes.models = 4;
+    G.notes.maze = 'recursive-backtracker + braid';
+    G.ready = true;
+    refreshTitle();
+    console.log('[幽靈迴廊] ready', Math.round(loadMs) + 'ms');
+  } catch (err){
+    G.error = String(err && err.message || err);
+    console.error(err);
+  }
+})();
+
+/* =========================================================
+   驗收 hook
+   ========================================================= */
+G.hooks.state = function(){
+  let active = 0;
+  for (let i=0;i<enemies.length;i++) if (enemies[i].active) active++;
+  return {
+    mode: S.mode, level: S.level, hp: Math.round(S.hp), keys: S.keys,
+    battery: Math.round(S.battery), flashOn: S.flashOn,
+    elapsed: +S.elapsed.toFixed(2), total: +S.total.toFixed(2),
+    player: { x: +P.x.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2) },
+    enemies: active, exit: { x: M.wx ? +M.wx[M.exit].toFixed(2) : 0, z: M.wz ? +M.wz[M.exit].toFixed(2) : 0 },
+    maze: { w: M.W, h: M.H, walls: wallMesh ? wallMesh.geometry.attributes.position.count/20|0 : 0 },
+    best: save.best, fps: G.fps,
+    calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
+    geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures
+  };
+};
+
+G.hooks.start = function(){ S.total = 0; S.levelTimes = []; startLevel(1); return true; };
+G.hooks.restart = function(){ S.total = 0; S.levelTimes = []; startLevel(S.level); return true; };
+G.hooks.pause = function(){ pauseGame(); return S.mode; };
+G.hooks.resume = function(){ resumeGame(); return S.mode; };
+
+G.hooks.step = function(dt, n){
+  n = n || 1; dt = dt || 0.016;
+  for (let i=0;i<n;i++){ if (S.mode === 'play') simulate(dt); }
+  return G.hooks.state();
+};
+
+G.hooks.cheat = function(kind, val){
+  if (kind === 'key'){
+    const v = vaults.filter(function(x){ return !x.taken; })[0];
+    if (!v) return false;
+    P.x = v.grp.position.x; P.z = v.grp.position.z;
+    unstick();
+    collectVault(v);
+    return S.keys;
+  }
+  if (kind === 'keys'){ S.keys = Math.min(3, val|0); if (S.keys >= 2) spawnBanshee(); return S.keys; }
+  if (kind === 'exit'){
+    P.x = M.wx[M.exit]; P.z = M.wz[M.exit];
+    return { x: P.x, z: P.z };
+  }
+  if (kind === 'vault'){ // 傳到鑰匙旁但不拿
+    const v = vaults.filter(function(x){ return !x.taken; })[0];
+    if (!v) return false;
+    const cx = v.cell % M.W, cz = (v.cell/M.W)|0;
+    let ox = 0, oz = 0;
+    if (!isWallCell(cx, cz+1)) oz = 0.85;
+    else if (!isWallCell(cx, cz-1)) oz = -0.85;
+    else if (!isWallCell(cx+1, cz)) ox = 0.85;
+    else ox = -0.85;
+    P.x = M.wx[v.cell] + ox; P.z = M.wz[v.cell] + oz;
+    unstick();
+    return { x: P.x, z: P.z };
+  }
+  if (kind === 'die'){ S.hp = 0; die(); return S.mode; }
+  if (kind === 'hp'){ S.hp = val; return S.hp; }
+  if (kind === 'battery'){ S.battery = val; return S.battery; }
+  if (kind === 'level'){ S.total = 0; startLevel(Math.max(1, Math.min(MAX_LEVEL, val|0))); return S.level; }
+  if (kind === 'invuln'){ S.invuln = val == null ? 999 : val; return S.invuln; }
+  return null;
+};
+
+G.hooks.spawn = function(type, x, z){
+  const e = enemies.find(function(o){ return o.type === type; });
+  if (!e) return false;
+  e.active = true; e.holder.visible = true;
+  e.pos.set(x == null ? P.x + 3 : x, 0, z == null ? P.z : z);
+  e.path = null; e.repath = 0; e.state = type === 'cat' ? 'lurk' : 'chase';
+  e.holder.position.set(e.pos.x, 0, e.pos.z);
+  return true;
+};
+
+G.hooks.maze = function(){
+  return { w: M.W, h: M.H, exit: M.exit, start: M.start,
+    vaults: vaults.map(function(v){ return v.cell; }),
+    walls: wallMesh ? 1 : 0,
+    wallCells: M.grid ? Array.prototype.filter.call(M.grid, function(g){ return g===1; }).length : 0 };
+};
+
+G.hooks.look = function(yaw, pitch){
+  P.yaw = yaw == null ? P.yaw : yaw;
+  P.pitch = pitch == null ? P.pitch : pitch;
+  return { yaw: P.yaw, pitch: P.pitch };
+};
+
+/* ---- 縮放 / 相機 ---- */
+G.hooks.zoom = function(v){
+  if (v == null) return Math.round(zoom*1000)/1000;
+  return Math.round(setZoom(v)*1000)/1000;
+};
+
+G.hooks.cam = function(){
+  const d = new THREE.Vector3();
+  camera.getWorldDirection(d);
+  return {
+    fov: Math.round(camera.fov*100)/100,
+    zoom: Math.round(zoom*1000)/1000,
+    pos: { x:+camera.position.x.toFixed(2), y:+camera.position.y.toFixed(2), z:+camera.position.z.toFixed(2) },
+    dir: { x:+d.x.toFixed(3), y:+d.y.toFixed(3), z:+d.z.toFixed(3) }
+  };
+};
+
+})();
+</script>
+</body>
+</html>
